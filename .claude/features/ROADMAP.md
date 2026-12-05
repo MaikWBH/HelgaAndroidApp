@@ -173,7 +173,7 @@ empirisch gegen den alten Code verifiziert (schlagen dort nachweislich fehl).
 
 | Punkt | Inhalt |
 |-------|--------|
-| **plattform A5** | Wear-Einkaufsliste neu aufbauen — A3/einkaufsliste A7 haben nie funktioniert (Paketname Uhr ≠ Handy). Interview erledigt, fertiger Schritt-für-Schritt-Plan: [plattform/A5-wear-einkaufsliste.md](plattform/A5-wear-einkaufsliste.md) |
+| ✅ **plattform A5** | Wear-Einkaufsliste neu aufbauen — A3/einkaufsliste A7 haben nie funktioniert (Paketname Uhr ≠ Handy). Interview erledigt, fertiger Schritt-für-Schritt-Plan: [plattform/A5-wear-einkaufsliste.md](plattform/A5-wear-einkaufsliste.md) |
 
 ---
 

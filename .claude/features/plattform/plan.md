@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · **Aufgaben:** 1 offen (4 erledigt) · **Stand:** 2026-12-05 · **Priorität:** ⭐
+> **Status:** Interview erledigt · **Aufgaben:** 0 offen (5 erledigt) · **Stand:** 2026-12-05 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -19,8 +19,12 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 ## Ist-Analyse
 
 - **Widget:** `TodayRecipeWidget` zeigt das für heute geplante Rezept auf dem Startbildschirm.
-- **Wear OS:** Eigenes `:wear`-Modul (A3) mit Data-Layer-Bridge zur Handy-App — **funktionierte nie**,
-  siehe Bug „Uhr bekommt nie Daten" unten. Neuaufbau in A5.
+- **Wear OS:** Eigenes `:wear`-Modul mit Data-Layer-Bridge zur Handy-App (Paketname identisch mit
+  `:app`, gemeinsamer Vertrag in `:wear-protocol`). Die Uhr zeigt die zuletzt am Handy geöffnete
+  Liste mit aufklappbaren Gängen in Markt-Reihenfolge, Abhaken, „Erledigte löschen", „Alle
+  auf/zu", Lünetten-Scrollen und Ongoing Activity; Aktionen werden offline als DataItems
+  gepuffert und vom Handy per LWW übernommen (A5, **noch nicht auf echter Hardware geprüft**).
+  Der frühere Stand aus A3 hat nie funktioniert, siehe Bug „Uhr bekommt nie Daten" unten.
 - **Share-Target:** Die App nimmt URLs aus dem Browser entgegen und leitet sie in den
   Rezept-Import.
 - **Navigation:** Single-Activity mit 21 Routen; Bottom-Nav zeigt drei Tabs (Einkaufsliste,
@@ -77,7 +81,7 @@ aktuellen `IMPORTANCE_DEFAULT`.
 vom aktuellen Screen. Fix in [einkaufsliste/plan.md](../einkaufsliste/plan.md) A4, Commit
 `f223441`. Gerätetest steht noch aus.
 
-**Uhr bekommt nie Daten — Wear-Feature funktionsunfähig (gefunden 2026-12-05).**
+**Uhr bekommt nie Daten — Wear-Feature funktionsunfähig (gefunden 2026-12-05, behoben in A5).**
 `wear/build.gradle.kts` setzt `applicationId = "com.helga.android.wear"`, `:app` hat
 `com.helga.android` (jeweils + `.debug`). Der Wear Data Layer verbindet laut Android-Doku nur Apps
 mit **gleichem Paketnamen und gleicher Signatur** — die Uhr zeigt also dauerhaft „Warte auf
@@ -240,7 +244,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       (still übersprungen statt Crash/Fehlversand), `SettingsScreen` fragt die Berechtigung an,
       sobald einer der beiden Erinnerungs-Schalter aktiviert wird
 
-- [ ] **A5** — Wear-Einkaufsliste neu aufbauen: Paketname der Uhr = Handy (Data-Layer-
+- [x] **A5** — Wear-Einkaufsliste neu aufbauen: Paketname der Uhr = Handy (Data-Layer-
       Voraussetzung), gemeinsames Modul `:wear-protocol`, Snapshot in Markt-Reihenfolge,
       offline gepufferte Aktionen per DataItem mit Quittung (Löschung), LWW beim Übernehmen,
       aufklappbare Gänge mit Auto-Zuklappen, Durchstreichen, „Erledigte löschen" mit Dialog,
@@ -248,7 +252,15 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Handy und Uhr, CI-Artefakt `wear-debug-apk`, Installationsanleitung · L · **Impact hoch** —
       **Umsetzungsplan für ein kleineres Modell:** [A5-wear-einkaufsliste.md](A5-wear-einkaufsliste.md)
       (Code im Probe-Build am 2026-12-05 kompiliert und getestet: 8 + 13 + 7 neue Tests grün,
-      beide APKs mit `com.helga.android.debug` und identischer Signatur)
+      beide APKs mit `com.helga.android.debug` und identischer Signatur) —
+      **umgesetzt (2026-12-05)** nach dem Plan, Task 1–14 ohne Abweichung. Verifiziert:
+      `:wear-protocol` 8, `:app` 128 (davon 13 neu), `:wear` 7 Unit-Tests grün; `lintDebug` für
+      `:app` und `:wear` ohne Fehler; `:wear:assembleRelease` baut; `app-debug.apk` und
+      `wear-debug.apk` haben Paketname `com.helga.android.debug` und identisches
+      Signaturzertifikat. **Abnahmetest auf der Galaxy Watch 4 steht aus** (Checkliste am Ende
+      von [A5-wear-einkaufsliste.md](A5-wear-einkaufsliste.md)) — hier gab es weder Uhr noch
+      Emulator, Data-Layer-Austausch, Lünette und Ongoing Activity sind daher nur kompiliert,
+      nicht gelaufen.
 
 _Weitere Aufgaben nach dem Interview. Widget-Nutzung bewusst nicht als Aufgabe aufgenommen —
 bestätigt kaum genutzt, aber kein Änderungswunsch geäußert, nur eine Beobachtung._
