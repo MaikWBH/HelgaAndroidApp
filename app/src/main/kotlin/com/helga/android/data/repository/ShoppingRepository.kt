@@ -100,6 +100,36 @@ class ShoppingRepository @Inject constructor(
         )
     }
 
+    /**
+     * Übernimmt einen Haken von der Uhr. Last-Write-Wins: nur wenn [changedAt] (Zeitpunkt des
+     * Antippens auf der Uhr) neuer ist als der lokale Stand — so überschreibt ein verspätet
+     * nachgelieferter Uhr-Haken keine neuere Änderung vom Handy. [changedAt] wird zum neuen
+     * `updatedAt`, damit mehrere gepufferte Uhr-Aktionen untereinander richtig geordnet bleiben.
+     * @return true, wenn sich etwas geändert hat.
+     */
+    suspend fun applyWearChecked(itemId: String, checked: Boolean, changedAt: Long): Boolean {
+        val item = shoppingDao.findItemById(itemId) ?: return false
+        val newValue = if (checked) 1 else 0
+        if (item.deleted == 1 || changedAt <= item.updatedAt || item.isChecked == newValue) return false
+        shoppingDao.upsertItem(item.copy(isChecked = newValue, updatedAt = changedAt, dirty = 1))
+        return true
+    }
+
+    /**
+     * Löscht (soft) die von der Uhr gemeldeten Produkte — nur die, die seit [changedAt] am Handy
+     * nicht mehr geändert wurden (gleiche LWW-Regel wie [applyWearChecked]).
+     * @return Anzahl gelöschter Produkte.
+     */
+    suspend fun applyWearDelete(itemIds: List<String>, changedAt: Long): Int {
+        val toDelete = itemIds
+            .mapNotNull { shoppingDao.findItemById(it) }
+            .filter { it.deleted == 0 && changedAt > it.updatedAt }
+        if (toDelete.isNotEmpty()) {
+            shoppingDao.upsertItems(toDelete.map { it.copy(deleted = 1, updatedAt = changedAt, dirty = 1) })
+        }
+        return toDelete.size
+    }
+
     suspend fun softDeleteItem(item: ShoppingItemEntity) {
         val now = System.currentTimeMillis()
         shoppingDao.upsertItem(item.copy(deleted = 1, updatedAt = now, dirty = 1))
