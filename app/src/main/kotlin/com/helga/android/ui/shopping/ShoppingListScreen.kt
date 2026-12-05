@@ -99,6 +99,7 @@ import com.helga.android.data.local.entity.ShoppingListStapleEntity
 import com.helga.android.data.local.entity.StoreAisleEntity
 import com.helga.android.data.local.entity.StoreEntity
 import com.helga.android.data.local.entity.OffProductEntity
+import com.helga.android.data.repository.sortAisleNames
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -520,11 +521,7 @@ fun ShoppingListScreen(
                     else -> {
                         val allItems = remember(itemsByAisle) { itemsByAisle.values.flatten() }
                         val sortedAisles = remember(itemsByAisle, aisleSortMap) {
-                            itemsByAisle.keys.sortedWith(
-                                compareBy {
-                                    aisleSortMap[it] ?: if (it.isBlank()) Int.MAX_VALUE else Int.MAX_VALUE - 1
-                                }
-                            )
+                            sortAisleNames(itemsByAisle.keys, aisleSortMap)
                         }
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),

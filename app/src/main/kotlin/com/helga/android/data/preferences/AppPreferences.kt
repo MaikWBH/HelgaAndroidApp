@@ -51,6 +51,9 @@ class AppPreferences @Inject constructor(
         raw.coerceIn(0, 6)
     }
     val defaultShoppingListId: Flow<String> = ds.data.map { it[KEY_DEFAULT_SHOPPING_LIST_ID].orEmpty() }
+
+    /** Zuletzt im Einkaufslisten-Tab gewählte Liste — Handy und Uhr zeigen diese Liste. */
+    val lastShoppingListId: Flow<String> = ds.data.map { it[KEY_LAST_SHOPPING_LIST_ID].orEmpty() }
     val themeMode: Flow<String> = ds.data.map { it[KEY_THEME_MODE] ?: "system" }
     val accentColor: Flow<Int> = ds.data.map { it[KEY_ACCENT_COLOR] ?: 0 }
     val checkMode: Flow<String> = ds.data.map { it[KEY_CHECK_MODE] ?: "keep" }
@@ -132,6 +135,13 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    suspend fun saveLastShoppingListId(listId: String) {
+        ds.edit {
+            if (listId.isBlank()) it.remove(KEY_LAST_SHOPPING_LIST_ID)
+            else it[KEY_LAST_SHOPPING_LIST_ID] = listId
+        }
+    }
+
     suspend fun saveThemeMode(mode: String) {
         ds.edit { it[KEY_THEME_MODE] = mode }
     }
@@ -183,6 +193,7 @@ class AppPreferences @Inject constructor(
             it.remove(KEY_API_KEY)
             it.remove(KEY_LAST_SYNC_TS)
             it.remove(KEY_DEFAULT_SHOPPING_LIST_ID)
+            it.remove(KEY_LAST_SHOPPING_LIST_ID)
         }
     }
 
@@ -197,6 +208,7 @@ class AppPreferences @Inject constructor(
         val KEY_WEEKPLAN_DAYS = intPreferencesKey("weekplan_days")
         val KEY_SHOPPING_DAY = intPreferencesKey("shopping_day")
         val KEY_DEFAULT_SHOPPING_LIST_ID = stringPreferencesKey("default_shopping_list_id")
+        val KEY_LAST_SHOPPING_LIST_ID = stringPreferencesKey("last_shopping_list_id")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_ACCENT_COLOR = intPreferencesKey("accent_color")
         val KEY_CHECK_MODE = stringPreferencesKey("check_mode")

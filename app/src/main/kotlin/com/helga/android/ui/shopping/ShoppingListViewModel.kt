@@ -16,6 +16,7 @@ import com.helga.android.data.model.ListCostEstimate
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApiFactory
 import com.helga.android.data.repository.ShoppingRepository
+import com.helga.android.data.repository.resolveActiveListId
 import com.helga.android.data.repository.StoreRepository
 import com.helga.android.data.sync.SyncEngine
 import com.helga.android.data.sync.SyncScheduler
@@ -72,9 +73,15 @@ class ShoppingListViewModel @Inject constructor(
     val activeListId: StateFlow<String?> = combine(
         lists,
         _activeListId,
+        preferences.lastShoppingListId,
         preferences.defaultShoppingListId,
-    ) { lists, selected, defaultId ->
-        selected ?: lists.firstOrNull { it.id == defaultId }?.id ?: lists.firstOrNull()?.id
+    ) { lists, selected, lastId, defaultId ->
+        resolveActiveListId(
+            listIds = lists.map { it.id },
+            selectedId = selected,
+            lastId = lastId,
+            defaultId = defaultId,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val itemsByAisle: StateFlow<Map<String, List<ShoppingItemEntity>>> = activeListId
@@ -198,6 +205,7 @@ class ShoppingListViewModel @Inject constructor(
 
     fun selectList(id: String) {
         _activeListId.value = id
+        viewModelScope.launch { preferences.saveLastShoppingListId(id) }
     }
 
     /**
@@ -262,6 +270,7 @@ class ShoppingListViewModel @Inject constructor(
         viewModelScope.launch {
             val id = repository.createList(name)
             _activeListId.value = id
+            preferences.saveLastShoppingListId(id)
             syncScheduler.triggerOneShot()
         }
     }
