@@ -159,4 +159,5 @@ dependencies {
 
     // Wear OS — Data Layer (DataClient/MessageClient), UI selbst lebt im :wear-Modul
     implementation(libs.google.play.services.wearable)
+    implementation(project(":wear-protocol"))
 }
