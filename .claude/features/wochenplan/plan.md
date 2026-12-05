@@ -124,7 +124,7 @@ beim Entwurf von A15, dessen Fix (dynamisches Zeitfenster) diesen Bug mitbehebt.
 
 #### Gefunden bei der Vereinfachungs-Analyse (2026-12-05)
 
-Alle Stellen beziehen sich auf den Stand vor A17; A17 behebt die ersten sechs, A18 den letzten.
+Alle Stellen beziehen sich auf den Stand vor A17; A17 behebt die ersten sieben, A18 den letzten.
 
 - **Kalorien-Grenze vergleicht 4 Portionen mit einer Portion.** `RecipeEntity.nutritionKcal`
   gilt für `NUTRITION_BASELINE_PORTIONS` = 4 Portionen (`RecipeRepository.getRecipeNutrition`
@@ -153,6 +153,11 @@ Alle Stellen beziehen sich auf den Stand vor A17; A17 behebt die ersten sechs, A
   Planung lokal läuft (vgl. A9). Unbenutzt: `weekplan_anchor_title`, `weekplan_anchor_subtitle`,
   `weekplan_anchor_skip`, `weekplan_anchor_generate`, `weekplan_no_recipes_error`,
   `weekplan_toggle_skip`.
+- **Gleichstand bevorzugt das Alphabet.** Die Auswahl sortiert stabil nach Score und nimmt
+  zufällig aus den besten 40 %; der Pool kommt aber nach Namen sortiert aus Room
+  (`RecipeDao.observeAll()`). Ohne Feedback und Favoriten — der Normalfall — haben alle Rezepte
+  denselben Score, und es gewinnen immer die alphabetisch ersten 40 %. Gefunden beim Prototyp
+  zu A17; Fix: vor dem Sortieren mischen.
 - **Folgewoche erscheint in der aktuellen Woche.** `WeekplanViewModel.days` zeigt alle
   vorhandenen Tage von Montag bis Montag+13 (A15-Fenster). Hat man einmal in die nächste Woche
   geblättert, legt `ensureWeek()` dort 7 Tage an — zurück in der aktuellen Woche erscheinen
@@ -570,7 +575,8 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Server); Tages-Schloss, Tages-Würfel und Regler-Karte entfallen; ein reiner, getesteter
       Planer (`WeekplanPlanner.kt`) ersetzt die drei duplizierten Auswahl-Algorithmen; behebt
       die Generator-Fehler vom 2026-12-05 (kcal pro Portion, Fisch-Limit, Saison, Sperren mit
-      mehreren Rezepten, „Letzte Woche übernehmen"); mindestens 1× Fisch · L · Impact hoch —
+      mehreren Rezepten, „Letzte Woche übernehmen", Alphabet-Vorzug bei Gleichstand);
+      mindestens 1× Fisch · L · Impact hoch —
       Schritt-für-Schritt-Plan: [A17-wochenplan-vereinfachen.md](A17-wochenplan-vereinfachen.md)
 - [ ] **A18** — Folgewoche nicht mehr in der aktuellen Woche anzeigen (siehe „Bugs", Fund vom
       2026-12-05): Das 14-Tage-Fenster aus A15 zeigt bereits angelegte Tage der nächsten Woche
@@ -598,3 +604,5 @@ _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 | 2026-12-05 | Kaloriengrenze rechnet pro Portion (`nutritionKcal / 4`); Saison-Filter nur Juni–August (Sommer) und Dezember–Februar (Winter), in den Übergangsmonaten passt beides | Ohne Rückfrage: echte Fehler, die der „gesunden Mischung" direkt entgegenwirken; die Klassifikation kennt nur `winter`/`sommer`/`ganzjährig` |
 | 2026-12-05 | „Letzte Woche übernehmen" bleibt im Überlaufmenü, beachtet Schlösser, übernimmt alle Rezepte eines Tages (mit Mahlzeiten-Tag) und bietet „Rückgängig" | Ohne Rückfrage: hing am entfallenden `ProposalSheet`; gleiche Regeln wie „Woche neu planen" |
 | 2026-12-05 | Folgewochen-Anzeige (A18) nicht in A17 | Eigener Fehler aus A15 mit eigener Modellfrage; A17 plant wie bisher nur den eingestellten Zeitraum ab Montag |
+| 2026-12-05 | „Woche neu planen" ist nur aktiv, wenn mindestens ein Tag ohne festes Rezept da ist; sonst „Nichts zu planen" | Ohne Rückfrage: Randfall „alle Tage festgesetzt"; ein „neu planen", das nichts plant, sondern nur lose Zusatzrezepte löscht, wäre überraschend — die entfernt man dann einzeln |
+| 2026-12-05 | Umsetzungsplan A17 in sieben Tasks, Planer als reine Funktionen mit festem Zufall testbar; vorab in einem Wegwerf-Prototyp vollständig gebaut und geprüft | Plan: [A17-wochenplan-vereinfachen.md](A17-wochenplan-vereinfachen.md); der Prototyp deckte den Alphabet-Vorzug auf |
