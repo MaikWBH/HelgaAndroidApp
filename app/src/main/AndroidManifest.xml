@@ -72,16 +72,23 @@
                 android:resource="@xml/today_recipe_widget_info" />
         </receiver>
 
-        <!-- Empfängt Abhak-Nachrichten von der Wear-App (plattform A3 / einkaufsliste A7),
-             siehe WearShoppingRepository.TOGGLE_ITEM_PATH im :wear-Modul. -->
+        <!-- Verarbeitet Aktionen der Uhr-App (Haken, Löschen) und Snapshot-Anfragen,
+             siehe WearPaths im :wear-protocol-Modul. -->
         <service
-            android:name=".data.wear.WearMessageListenerService"
+            android:name=".data.wear.WearListenerService"
             android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/wear_action"
+                    android:scheme="wear" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data
                     android:host="*"
-                    android:pathPrefix="/toggle_item"
+                    android:pathPrefix="/request_snapshot"
                     android:scheme="wear" />
             </intent-filter>
         </service>
