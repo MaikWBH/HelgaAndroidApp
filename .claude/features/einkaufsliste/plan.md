@@ -196,7 +196,9 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       eigene DB mehr) — App-seitig verarbeitet `WearMessageListenerService`
       (`data/wear/`) das über `ShoppingRepository.toggleChecked()`, der neue Zustand kommt als
       frischer `DataItem`-Push zurück. Details siehe plattform A3, inkl. der dortigen
-      Einschränkung zum Installationsweg.
+      Einschränkung zum Installationsweg. **Nachtrag 2026-12-05:** hat nie funktioniert
+      (Paketname der Uhr-App ≠ Handy-App, Data Layer verbindet sie deshalb nicht) — Neuaufbau mit
+      allen Uhr-Wünschen in [plattform](../plattform/plan.md) A5.
 
 ## Entscheidungen
 

@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · **Aufgaben:** 1 offen (3 erledigt) · **Stand:** 2026-08-31 · **Priorität:** ⭐
+> **Status:** Interview erledigt · **Aufgaben:** 1 offen (4 erledigt) · **Stand:** 2026-12-05 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -10,7 +10,7 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 | Ebene | Dateien |
 |-------|---------|
 | Widget | `app/src/main/kotlin/com/helga/android/ui/widget/TodayRecipeWidget.kt` |
-| Wear OS | `app/src/main/kotlin/com/helga/android/ui/shopping/ShoppingListWearScreen.kt` |
+| Wear OS | `wear/` (Uhr-App), `app/src/main/kotlin/com/helga/android/data/wear/` (Handy-Seite der Data-Layer-Bridge); ab A5 zusätzlich `wear-protocol/` |
 | Einstieg | `app/src/main/kotlin/com/helga/android/MainActivity.kt`, `app/src/main/kotlin/com/helga/android/HelgaNavGraph.kt` (21 Routen), `app/src/main/AndroidManifest.xml` |
 | Build | `app/build.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `app/proguard-rules.pro` |
 | CI | `.github/workflows/android-ci.yml` |
@@ -19,7 +19,8 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 ## Ist-Analyse
 
 - **Widget:** `TodayRecipeWidget` zeigt das für heute geplante Rezept auf dem Startbildschirm.
-- **Wear OS:** `ShoppingListWearScreen` als reduzierte Einkaufsliste.
+- **Wear OS:** Eigenes `:wear`-Modul (A3) mit Data-Layer-Bridge zur Handy-App — **funktionierte nie**,
+  siehe Bug „Uhr bekommt nie Daten" unten. Neuaufbau in A5.
 - **Share-Target:** Die App nimmt URLs aus dem Browser entgegen und leitet sie in den
   Rezept-Import.
 - **Navigation:** Single-Activity mit 21 Routen; Bottom-Nav zeigt drei Tabs (Einkaufsliste,
@@ -76,8 +77,18 @@ aktuellen `IMPORTANCE_DEFAULT`.
 vom aktuellen Screen. Fix in [einkaufsliste/plan.md](../einkaufsliste/plan.md) A4, Commit
 `f223441`. Gerätetest steht noch aus.
 
+**Uhr bekommt nie Daten — Wear-Feature funktionsunfähig (gefunden 2026-12-05).**
+`wear/build.gradle.kts` setzt `applicationId = "com.helga.android.wear"`, `:app` hat
+`com.helga.android` (jeweils + `.debug`). Der Wear Data Layer verbindet laut Android-Doku nur Apps
+mit **gleichem Paketnamen und gleicher Signatur** — die Uhr zeigt also dauerhaft „Warte auf
+Handy…". Weitere Lücken: Die CI baut/lädt die Uhr-APK nicht hoch (Nutzer installiert per
+CI-Artefakt); wear-compose 1.2.0 ohne Rotary-Code → Lünette scrollt nicht; Abhaken per
+`MessageClient`-„Toggle" geht ohne Verbindung verloren und ist nicht idempotent; Gänge stehen
+alphabetisch statt in Markt-Reihenfolge; nach Rückkehr in die App kein Neuladen; nach Uhr-Haken
+kein `triggerOneShot()`. Neuaufbau in A5.
+
 ### Code-Qualität
-- `items()` ohne `key`: `ShoppingListWearScreen.kt:69`.
+- `items()` ohne `key`: `ShoppingListWearScreen.kt:69` (behoben in A1; Datei existiert seit A3 nicht mehr).
 - `contentDescription = null` an 82 Stellen im Projekt. Ein Teil davon ist bei rein dekorativen
   Icons korrekt; jeder Fall an einem Bedienelement ist ein Verstoß gegen
   [ux-accessibility](../../guidelines/ux-accessibility.md). Die Trennung ist Handarbeit und
@@ -108,6 +119,39 @@ Nicht zutreffend.
    Antwort: Debug-Keystore bleibt — passt zum Installationsweg per CI-Artefakt.
 6. **Fehlt eine erwartete Plattform-Anbindung?**
    Antwort: Nein, nichts vermisst.
+
+### Interview Wear-Einkaufsliste (2026-12-05)
+
+Nutzerziel: Beim Einkaufen auch offline die Einkaufsliste auf der Galaxy Watch 4 sehen, jeden Gang
+aufklappen, Produkte abhaken (durchstreichen), über Buttons ganz oben alle durchgestrichenen
+löschen sowie alle Gänge auf-/zuklappen, mit der Lünette scrollen.
+
+7. **Was heißt „offline" konkret?**
+   Antwort: Robust — die Uhr speichert die Liste selbst und puffert Abhaken/Löschen, bis das Handy
+   wieder verbunden ist.
+8. **Wie kommt die Uhr-App auf die Uhr?**
+   Antwort: Anleitung für beide Wege — PC mit adb und Installer-App direkt vom Handy. Die CI soll
+   die Uhr-APK zusätzlich bereitstellen.
+9. **Welche Liste zeigt die Uhr?**
+   Antwort: Die zuletzt am Handy geöffnete Liste.
+10. **Gang-Reihenfolge?**
+    Antwort: Wie am Handy (Reihenfolge des aktiven Markts).
+11. **Start-Zustand und fertige Gänge?**
+    Antwort: Alle zugeklappt; ein komplett abgehakter Gang klappt automatisch zu (Vibration,
+    „Erledigt").
+12. **Wo stehen abgehakte Produkte?**
+    Antwort: Bleiben an ihrer Stelle, nur durchgestrichen.
+13. **Schutz beim Löschen?**
+    Antwort: Bestätigungsdialog; Button ausgegraut, wenn nichts abgehakt ist.
+14. **Soll sich das Handy die zuletzt geöffnete Liste auch merken?**
+    Antwort: Ja — Handy und Uhr zeigen immer dieselbe Liste, auch nach Neustart.
+15. **Extras?**
+    Antwort: Ongoing Activity („Einkauf läuft", Rückkehr per Tipp am Zifferblatt, endet wenn nichts
+    mehr offen ist), Vibration beim Abhaken, Menge + Einheit anzeigen.
+16. **Auf-/Zuklapp-Zustand merken?**
+    Antwort: Ja, pro Liste über App-Neustarts.
+17. **Weitere Uhr-Funktionen (Kachel, Hinzufügen per Sprache)?**
+    Antwort: Nein — erst die Liste.
 
 ## Ziele
 
@@ -196,6 +240,16 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       (still übersprungen statt Crash/Fehlversand), `SettingsScreen` fragt die Berechtigung an,
       sobald einer der beiden Erinnerungs-Schalter aktiviert wird
 
+- [ ] **A5** — Wear-Einkaufsliste neu aufbauen: Paketname der Uhr = Handy (Data-Layer-
+      Voraussetzung), gemeinsames Modul `:wear-protocol`, Snapshot in Markt-Reihenfolge,
+      offline gepufferte Aktionen per DataItem mit Quittung (Löschung), LWW beim Übernehmen,
+      aufklappbare Gänge mit Auto-Zuklappen, Durchstreichen, „Erledigte löschen" mit Dialog,
+      „Alle auf/zu", Lünette (wear-compose 1.4.1), Ongoing Activity, zuletzt geöffnete Liste auf
+      Handy und Uhr, CI-Artefakt `wear-debug-apk`, Installationsanleitung · L · **Impact hoch** —
+      **Umsetzungsplan für ein kleineres Modell:** [A5-wear-einkaufsliste.md](A5-wear-einkaufsliste.md)
+      (Code im Probe-Build am 2026-12-05 kompiliert und getestet: 8 + 13 + 7 neue Tests grün,
+      beide APKs mit `com.helga.android.debug` und identischer Signatur)
+
 _Weitere Aufgaben nach dem Interview. Widget-Nutzung bewusst nicht als Aufgabe aufgenommen —
 bestätigt kaum genutzt, aber kein Änderungswunsch geäußert, nur eine Beobachtung._
 
@@ -207,3 +261,10 @@ bestätigt kaum genutzt, aber kein Änderungswunsch geäußert, nur eine Beobach
 | 2026-08-30 | A2 (contentDescription) von Impact hoch auf niedrig | Kommt aus der Guideline, nicht aus dem Bedarf: private App ohne Screenreader-Nutzung |
 | 2026-08-30 | Märkte-Erreichbarkeit wird in maerkte/plan.md als A4 ergänzt | Zwei Hops tief (Settings → Stores), im Interview als "zu versteckt" bestätigt |
 | 2026-08-30 | Debug-Keystore bleibt, keine UI-Tests, keine weiteren Plattform-Anbindungen | Passt zum aktuellen CI-APK-Installationsweg, kein Bedarf geäußert |
+| 2026-12-05 | A3 war funktionsunfähig (Paketname Uhr ≠ Handy) → Neuaufbau als A5 | Data Layer verlangt gleichen Paketnamen + gleiche Signatur; Uhr-APK bekommt `applicationId = "com.helga.android"`, `namespace` bleibt `com.helga.android.wear` |
+| 2026-12-05 | Uhr-Aktionen als DataItems statt Messages | DataItems werden offline gepuffert und nachgeliefert; Löschen durch das Handy dient als Quittung. Explizite Zielzustände („abgehakt = true") statt Toggle → idempotent |
+| 2026-12-05 | Data Layer ist der lokale Speicher der Uhr, keine eigene DB | Snapshot und offene Aktionen liegen als DataItems lokal auf der Uhr und überleben Neustarts — erfüllt „Uhr speichert + puffert" ohne zweite Datenhaltung |
+| 2026-12-05 | Uhr-Aktionen übernehmen `updatedAt = Zeitpunkt auf der Uhr` statt `now()` | Bewusste Ausnahme von sync-patterns: hält gepufferte Aktionen richtig geordnet (LWW). Server zieht per Commit-Sequenz, ein älterer Zeitstempel geht beim Sync nicht verloren |
+| 2026-12-05 | Gemeinsames Modul `:wear-protocol` | Pfade und JSON-Format nur an einer Stelle — vorher doppelt gepflegt und ohne Tests |
+| 2026-12-05 | wear-compose 1.2.0 → 1.4.1 (nicht 1.7) | 1.4 bringt Lünetten-Scrollen in `ScalingLazyColumn` mit und passt zum vorhandenen Compose-BOM (1.7.x); 1.5+ würde ein BOM-Upgrade für die ganze App erzwingen |
+| 2026-12-05 | Weiterhin Sideload statt Play Store | Passt zum CI-Artefakt-Installationsweg; CI liefert ab A5 beide APKs, Anleitung in `doku/wear-installation.md` |

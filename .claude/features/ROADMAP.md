@@ -169,6 +169,14 @@ empirisch gegen den alten Code verifiziert (schlagen dort nachweislich fehl).
 
 ---
 
+## ⌚ Nachtrag 2026-12-05 — Wear-Einkaufsliste
+
+| Punkt | Inhalt |
+|-------|--------|
+| **plattform A5** | Wear-Einkaufsliste neu aufbauen — A3/einkaufsliste A7 haben nie funktioniert (Paketname Uhr ≠ Handy). Interview erledigt, fertiger Schritt-für-Schritt-Plan: [plattform/A5-wear-einkaufsliste.md](plattform/A5-wear-einkaufsliste.md) |
+
+---
+
 ## Zusammengelegt am 2026-08-30
 
 | Vorher | Jetzt | Grund |
