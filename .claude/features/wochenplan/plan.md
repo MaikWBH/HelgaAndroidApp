@@ -1,6 +1,6 @@
 # Feature: Wochenplan
 
-> **Status:** Interview erledigt (8/8) · **Aufgaben:** 2 offen (12 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-08-31 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · **Aufgaben:** 2 offen (14 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-05 · **Priorität:** ⭐⭐⭐
 
 Dritter Bottom-Nav-Tab und Bindeglied zwischen Rezepten und Einkaufsliste.
 
@@ -122,6 +122,45 @@ Wer 10 oder 14 Tage einstellt, sieht trotzdem nur 7 — Tage 8-14 werden in der 
 nie sichtbar oder über die Wochennavigation erreichbar. Eigenständiger Bestandsbug, gefunden
 beim Entwurf von A15, dessen Fix (dynamisches Zeitfenster) diesen Bug mitbehebt.
 
+#### Gefunden bei der Vereinfachungs-Analyse (2026-12-05)
+
+Alle Stellen beziehen sich auf den Stand vor A17; A17 behebt die ersten sechs, A18 den letzten.
+
+- **Kalorien-Grenze vergleicht 4 Portionen mit einer Portion.** `RecipeEntity.nutritionKcal`
+  gilt für `NUTRITION_BASELINE_PORTIONS` = 4 Portionen (`RecipeRepository.getRecipeNutrition`
+  teilt durch 4), `filterCandidateRecipes()` vergleicht den Wert aber direkt mit
+  `maxKcalPerPortion` (Standard 700). Ein normales Gericht mit 2 400 kcal für 4 Portionen
+  (600 kcal/Portion) fliegt raus; übrig bleiben vor allem Rezepte **ohne** Nährwerte — genau
+  das Gegenteil von „gesund". Hat jedes Rezept Nährwerte, greift der Fallback und die Grenze
+  wirkt gar nicht. Der Test `excludes recipes over the kcal budget but keeps unrated recipes`
+  zementiert die falsche Annahme (400/900 kcal als Portionswerte).
+- **Fisch-Limit wird ignoriert, sobald das Fleisch-Limit erreicht ist.** Die `when`-Kette in
+  `generateWeekplan()` prüft zuerst `meatCount >= maxMeat` und nimmt dann
+  `fishRecipes + vegRecipes + otherRecipes` — ohne `fishCount` zu prüfen. Bei 7 Tagen und
+  Standardwerten (3 Fleisch, 2 Fisch) sind so 3+ Fischtage möglich.
+- **Saison-Filter kennt Frühling/Herbst, die Klassifikation nicht.** `server/app/ai.py` liefert
+  für `season_fit` nur `winter`/`sommer`/`ganzjährig`; der Filter rechnet März–Mai als
+  `frühling` und September–November als `herbst`. In diesen sechs Monaten fallen alle Sommer-
+  und Wintergerichte weg, nur „ganzjährig" und unklassifizierte bleiben.
+- **Gesperrter Tag mit mehreren Rezepten verliert beim Übernehmen alle bis auf das erste.**
+  Der Anker-Eintrag im Vorschlag trägt nur `anchorList.firstOrNull()`; `applyProposal()` löscht
+  alle Einträge des Tages und legt nur diesen einen neu an (Mahlzeiten-Tag weg, doppelter
+  Verlaufseintrag). Trifft genau den Fall „Bratkartoffeln festsetzen".
+- **„Letzte Woche übernehmen" ignoriert Sperren** und übernimmt je Tag nur das erste Rezept;
+  `applyProposal()` überschreibt auch gesperrte Tage.
+- **Restliche „KI"-Texte und tote Strings.** `weekplan_ai_generating` („KI erstellt
+  Wochenplan…") und `weekplan_proposal_title` („KI-Vorschlag") sind noch sichtbar, obwohl die
+  Planung lokal läuft (vgl. A9). Unbenutzt: `weekplan_anchor_title`, `weekplan_anchor_subtitle`,
+  `weekplan_anchor_skip`, `weekplan_anchor_generate`, `weekplan_no_recipes_error`,
+  `weekplan_toggle_skip`.
+- **Folgewoche erscheint in der aktuellen Woche.** `WeekplanViewModel.days` zeigt alle
+  vorhandenen Tage von Montag bis Montag+13 (A15-Fenster). Hat man einmal in die nächste Woche
+  geblättert, legt `ensureWeek()` dort 7 Tage an — zurück in der aktuellen Woche erscheinen
+  dann 14 Tageskarten. „Woche auf Einkaufsliste" (`startExportPreview("all")` nimmt alle
+  `days`) exportiert dann zwei Wochen, `weekBalance`/`weekNutrition` zählen sie mit. Die
+  Generierung ist nicht betroffen (`take(weekplanDays)`). Eigener Backlog-Punkt A18, nicht Teil
+  von A17.
+
 ### Funktion & UX
 Größter offener Punkt aus dem Interview: die KI-Planung schlägt oft ungeeignete Rezepte vor
 (Süßspeisen als Abendessen, siehe „Bugs"); Constraints-Dialog soll größer und direkter ins
@@ -222,6 +261,83 @@ Constraints. Als Ausgangspunkt für Frage 2 und 3 vermerkt, hier zu entscheiden.
    bestätigt: Extra-Einträge sollen ebenfalls in der Vorschau/Liste auftauchen (siehe „Bugs",
    Backlog A12). Siehe Backlog A13.
 
+### Vereinfachungs-Interview (2026-12-05)
+
+**Ausgangswunsch:** Die Planerstellung möglichst vereinfachen. Ein Tipp auf den Button zeigt
+zuerst eine Auswahl (Schutz vor versehentlichem Generieren); der Plan entsteht aus den
+vorhandenen Rezepten als gute, gesunde Mischung; die Fleisch/Fisch/Gemüse-Regler bleiben, aber
+versteckt; nach dem Erstellen lassen sich per Knopfdruck Alternativen holen (Beispiel:
+Kartoffelsalat ersetzen); alles in der bestehenden Wochenansicht; vorher festgesetzte Rezepte
+(Beispiel: Bratkartoffeln) werden nicht überschrieben. Drei Runden per `AskUserQuestion`.
+
+9. Was erscheint nach dem Tipp auf „Plan erstellen"?
+
+   **Antwort:** Auswahl mit zwei Wegen — „Freie Tage füllen" (Geplantes bleibt) oder „Woche neu
+   planen" (alles außer Festgesetztem wird ersetzt) —, jeweils mit Anzahl betroffener Tage,
+   dazu Abbrechen.
+
+10. Wo landet der fertige Plan?
+
+    **Antwort:** Direkt in der Woche, Hinweisleiste mit „Rückgängig". Das Vorschlagsfenster
+    entfällt.
+
+11. Wie tauscht man ein Rezept gegen eine Alternative?
+
+    **Antwort:** Tausch-Knopf an jedem Rezept, direkt in der Wochenübersicht; jeder Tipp bringt
+    das nächste passende Rezept, mit „Rückgängig".
+
+12. Woran orientiert sich die Alternative?
+
+    **Antwort:** Gleiche Art bevorzugt (Fisch → Fisch, Veggie → Veggie); gibt es keins, ein
+    Rezept, das die Regler einhält.
+
+13. Wie werden Rezepte festgesetzt?
+
+    **Antwort:** **Schloss pro Rezept** — bewusst gegen die empfohlene Tages-Variante. Braucht
+    ein neues Feld `WeekplanRecipeEntity.isLocked`, Room-Migration und Server-Anpassung.
+
+14. Wo liegen die Fleisch/Fisch/Veggie-Regler?
+
+    **Antwort:** Eingeklappt im Erstellen-Dialog hinter „Regeln anpassen"; die Regler-Karte in
+    der Wochenansicht entfällt.
+
+15. Soll die gesunde Mischung mindestens ein Fischgericht enthalten?
+
+    **Antwort:** Ja, mindestens 1× Fisch pro Woche, sofern Fischrezepte vorhanden sind; der
+    Fisch-Regler bleibt die Obergrenze.
+
+16. Was passiert mit dem Würfel „Tag neu generieren"?
+
+    **Antwort:** Entfällt, der Tausch-Knopf am Rezept übernimmt.
+
+17. Was passiert mit dem bisherigen Tages-Schloss?
+
+    **Antwort:** Entfällt. Bestehende Tagessperren werden beim Update auf die Rezepte des Tages
+    übertragen, nichts geht verloren. Tage, die gar nicht geplant werden sollen, laufen weiter
+    über „Kein Kochen".
+
+18. „Woche neu planen" trifft einen Tag mit festem und losem Rezept (Bratkartoffeln mit
+    Schloss + Spiegelei ohne) — was passiert?
+
+    **Antwort:** Nur das Feste bleibt; lose Rezepte dieses Tages werden entfernt, nichts Neues
+    kommt dazu — der Tag gilt durch das feste Rezept als geplant.
+
+19. Bekommen selbst hinzugefügte Rezepte automatisch ein Schloss?
+
+    **Antwort:** Nein, geschützt ist nur, was man ausdrücklich festsetzt.
+
+20. Wo sitzt das Schloss?
+
+    **Antwort:** Neben dem Tausch-Knopf in jeder Rezeptzeile der Wochenübersicht (auch im
+    aufgeklappten Tag); bei festem Rezept ist der Tausch-Knopf ausgeblendet.
+
+**Ohne Rückfrage entschieden** (Begründung jeweils unter „Entscheidungen"): die vier
+Generator-Fehler oben werden mitbehoben; „Letzte Woche übernehmen" bleibt im Überlaufmenü,
+läuft aber über denselben Weg (beachtet Schlösser, übernimmt alle Rezepte des Tages, mit
+„Rückgängig"); die Hinweisleiste nach dem Erstellen zeigt „Rückgängig" statt „Zur
+Einkaufsliste" (der Einkaufswagen oben bleibt); geplant wird wie bisher der eingestellte
+Zeitraum (7/10/14 Tage ab Montag).
+
 ## Ziele
 
 - „KI-Wochenplan"-Framing entfernt (Doku + totes String), Feature bleibt lokal wie es ist.
@@ -235,6 +351,12 @@ Constraints. Als Ausgangspunkt für Frage 2 und 3 vermerkt, hier zu entscheiden.
 - Mehrere Rezepte pro Mahlzeit möglich, dezent farblich nach Mahlzeitentyp unterschieden.
 - Eine einzelne Woche lässt sich schnell und einmalig kürzen (Tage als „kein Kochen" markieren)
   oder verlängern, ohne die globale 7/10/14-Tage-Einstellung zu ändern.
+- Plan erstellen ist zwei Tipps entfernt und nie versehentlich: Auswahl „Freie Tage füllen" /
+  „Woche neu planen", Ergebnis direkt in der Woche, jederzeit „Rückgängig".
+- Jedes eingeplante Rezept lässt sich per Knopf festsetzen oder gegen eine passende
+  Alternative tauschen — ohne Vorschlagsfenster und ohne Tag aufzuklappen.
+- Die Mischung ist nachvollziehbar gesund: Kaloriengrenze pro Portion, Fleisch- und
+  Fisch-Obergrenze, Mindestanzahl Veggie, mindestens einmal Fisch, saisonpassend.
 
 _Ziel zu Frage 7 (Mehrwochen-Ansicht) nach der Anschlussrunde._
 
@@ -440,6 +562,21 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       `addDayToWeek`, `canExtendWeek`, Ausschluss in `generateWeekplan`/`regenerateDay`),
       `WeekplanScreen` (Badge, Toggle, Bestätigungsdialog, „+ Tag"-Button), Sync
       (`SyncDto`/`SyncEngine`/`server/app/db.py`/`server/app/sync.py`). Kompiliert erfolgreich.
+- [ ] **A17** — **Planerstellung vereinfachen** (Vereinfachungs-Interview 2026-12-05, Fragen
+      9–20): Erstellen-Sheet mit „Freie Tage füllen"/„Woche neu planen" und eingeklappten
+      Regeln statt Sofort-Generierung; Ergebnis direkt in die Woche mit „Rückgängig" statt
+      `ProposalSheet`; Schloss + Tausch-Knopf pro Rezept (neues Feld
+      `WeekplanRecipeEntity.isLocked`, Migration 36→37 überträgt Tagessperren, Sync App +
+      Server); Tages-Schloss, Tages-Würfel und Regler-Karte entfallen; ein reiner, getesteter
+      Planer (`WeekplanPlanner.kt`) ersetzt die drei duplizierten Auswahl-Algorithmen; behebt
+      die Generator-Fehler vom 2026-12-05 (kcal pro Portion, Fisch-Limit, Saison, Sperren mit
+      mehreren Rezepten, „Letzte Woche übernehmen"); mindestens 1× Fisch · L · Impact hoch —
+      Schritt-für-Schritt-Plan: [A17-wochenplan-vereinfachen.md](A17-wochenplan-vereinfachen.md)
+- [ ] **A18** — Folgewoche nicht mehr in der aktuellen Woche anzeigen (siehe „Bugs", Fund vom
+      2026-12-05): Das 14-Tage-Fenster aus A15 zeigt bereits angelegte Tage der nächsten Woche
+      mit an; Export „ganze Woche", `weekBalance` und `weekNutrition` zählen sie mit. Braucht
+      eine Entscheidung, wie einmalig verlängerte Tage („+ Tag") von Tagen der Folgewoche zu
+      unterscheiden sind · M · Impact mittel
 
 _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 
@@ -453,3 +590,11 @@ _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 | 2026-08-22 | Export-Listenauswahl bleibt bestehen, aber mit Standardliste vorbelegt statt neutral | Interview: erst „nur Standardliste", nach Rückfrage präzisiert auf „Rückfrage behalten, nur vorbelegt" |
 | 2026-08-22 | Woche einmalig anpassen nutzt denselben Mechanismus wie der A11-Basisfall (ein `isSkipped`-Feld statt zwei getrennter Features) | Nutzerentscheidung: „Dasselbe – ein Mechanismus" |
 | 2026-08-22 | Entfernte Tage bleiben in der Wochenansicht sichtbar (nur markiert), keine Navigationslücken; bei bereits geplantem Rezept erst Warnung, dann Löschen | Nutzerentscheidung: „Warnen vor Verlust" |
+| 2026-12-05 | Plan erstellen: Auswahl „Freie Tage füllen"/„Woche neu planen", Ergebnis direkt in die Woche mit „Rückgängig", `ProposalSheet` entfällt | Vereinfachungs-Interview Fragen 9–10; „Rückgängig" erfüllt ux-accessibility Regel 6 ohne zusätzlichen Prüfschritt |
+| 2026-12-05 | Schloss pro Rezept (`WeekplanRecipeEntity.isLocked`) ersetzt das Tages-Schloss; Migration überträgt bestehende Tagessperren auf die Rezepte, `WeekplanDayEntity.isLocked` bleibt als LEGACY-Spalte für den Sync | Nutzerentscheidung Fragen 13 und 17 — bewusst gegen die empfohlene Tages-Variante |
+| 2026-12-05 | „Woche neu planen": feste Rezepte bleiben, lose Rezepte werden entfernt; ein Tag mit festem Rezept bekommt nichts Neues dazu | Nutzerentscheidung Frage 18 |
+| 2026-12-05 | Alternative = Tausch-Knopf pro Rezept, gleiche Art bevorzugt; Tages-Würfel entfällt | Nutzerentscheidung Fragen 11, 12, 16 — ein Mechanismus statt zwei |
+| 2026-12-05 | Regler wandern ins Erstellen-Sheet; mindestens 1× Fisch pro Woche (Fisch-Regler bleibt Obergrenze) | Nutzerentscheidung Fragen 14–15 |
+| 2026-12-05 | Kaloriengrenze rechnet pro Portion (`nutritionKcal / 4`); Saison-Filter nur Juni–August (Sommer) und Dezember–Februar (Winter), in den Übergangsmonaten passt beides | Ohne Rückfrage: echte Fehler, die der „gesunden Mischung" direkt entgegenwirken; die Klassifikation kennt nur `winter`/`sommer`/`ganzjährig` |
+| 2026-12-05 | „Letzte Woche übernehmen" bleibt im Überlaufmenü, beachtet Schlösser, übernimmt alle Rezepte eines Tages (mit Mahlzeiten-Tag) und bietet „Rückgängig" | Ohne Rückfrage: hing am entfallenden `ProposalSheet`; gleiche Regeln wie „Woche neu planen" |
+| 2026-12-05 | Folgewochen-Anzeige (A18) nicht in A17 | Eigener Fehler aus A15 mit eigener Modellfrage; A17 plant wie bisher nur den eingestellten Zeitraum ab Montag |
