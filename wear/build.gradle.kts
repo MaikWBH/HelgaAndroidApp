@@ -16,7 +16,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.helga.android.wear"
+        // MUSS identisch mit der applicationId von :app sein (inkl. Debug-Suffix unten): Der Wear
+        // Data Layer verbindet nur Apps mit gleichem Paketnamen und gleicher Signatur.
+        applicationId = "com.helga.android"
         minSdk = 26
         targetSdk = 35
         versionCode = gitCommitCount
@@ -26,6 +28,9 @@ android {
     sourceSets {
         getByName("main") {
             kotlin.srcDirs("src/main/kotlin")
+        }
+        getByName("test") {
+            kotlin.srcDirs("src/test/kotlin")
         }
     }
 
@@ -46,6 +51,8 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
+            // Gleiche Signatur wie :app (siehe dort) — Voraussetzung für den Data Layer.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -80,9 +87,14 @@ dependencies {
 
     implementation(libs.androidx.wear.compose.foundation)
     implementation(libs.androidx.wear.compose.material)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.wear.ongoing)
 
     // Data Layer (DataClient/MessageClient/NodeClient) — Brücke zur Handy-App, siehe
-    // WearSyncPublisher/WearMessageListenerService im app-Modul für die Gegenseite.
+    // WearSyncPublisher/WearListenerService im app-Modul für die Gegenseite.
     implementation(libs.google.play.services.wearable)
     implementation(libs.kotlinx.coroutines.play.services)
+    implementation(project(":wear-protocol"))
+
+    testImplementation(libs.junit4)
 }

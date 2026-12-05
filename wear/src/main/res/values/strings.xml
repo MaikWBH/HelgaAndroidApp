@@ -1,7 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Helga</string>
+    <string name="wear_loading">Lade…</string>
     <string name="wear_no_list">Keine Liste</string>
     <string name="wear_no_items">Keine Einträge</string>
     <string name="wear_no_phone">Warte auf Handy…</string>
+    <string name="wear_offline">Handy nicht verbunden – Änderungen werden nachgereicht</string>
+    <string name="wear_aisle_none">Ohne Gang</string>
+    <string name="wear_aisle_done">Erledigt</string>
+    <string name="wear_open_items">%1$d offen</string>
+    <string name="wear_delete_checked">Erledigte löschen</string>
+    <string name="wear_expand_all">Alle aufklappen</string>
+    <string name="wear_collapse_all">Alle zuklappen</string>
+    <string name="wear_cancel">Abbrechen</string>
+    <string name="wear_confirm_delete">Löschen</string>
+    <string name="wear_channel_name">Einkauf läuft</string>
+    <plurals name="wear_delete_confirm">
+        <item quantity="one">%1$d erledigtes Produkt löschen?</item>
+        <item quantity="other">%1$d erledigte Produkte löschen?</item>
+    </plurals>
 </resources>

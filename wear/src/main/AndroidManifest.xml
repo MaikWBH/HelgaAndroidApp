@@ -3,6 +3,9 @@
 
     <uses-feature android:name="android.hardware.type.watch" />
 
+    <!-- Ongoing Activity „Einkauf läuft" (Rückkehr zur Liste per Tipp aufs Zifferblatt-Symbol). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".WearApp"
         android:allowBackup="true"
