@@ -22,6 +22,8 @@ data class WeekplanRecipeEntity(
     val position: Int = 0,
     /** Frühstück/Mittag/Abend/Snack je Eintrag (wochenplan A14), leer = kein Slot gesetzt. */
     val mealSlot: String = "",
+    /** Festgesetzt: „Woche neu planen" und Tauschen lassen den Eintrag stehen (wochenplan A17). */
+    val isLocked: Int = 0,
     val updatedAt: Long = 0L,
     val deleted: Int = 0,
     val dirty: Int = 0,

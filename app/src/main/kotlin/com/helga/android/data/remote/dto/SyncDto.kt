@@ -203,6 +203,7 @@ data class WeekplanRecipeDto(
     @Json(name = "recipe_id") val recipeId: String,
     val position: Int = 0,
     @Json(name = "meal_slot") val mealSlot: String = "",
+    @Json(name = "is_locked") val isLocked: Int = 0,
 )
 
 @JsonClass(generateAdapter = true)

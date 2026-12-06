@@ -17,12 +17,15 @@ import com.helga.android.data.local.dao.WeekplanConstraintsDao
 import com.helga.android.data.local.dao.WeekplanDao
 import com.helga.android.data.local.dao.WeekplanSettingsDao
 import com.helga.android.data.local.entity.RecipeEntity
+import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApi
 import com.helga.android.data.remote.SyncApiFactory
 import com.helga.android.data.remote.dto.RecipeDto
 import com.helga.android.data.remote.dto.RecipeFeedbackDto
 import com.helga.android.data.remote.dto.SyncPullResponse
+import com.helga.android.data.remote.dto.SyncPushRequest
+import com.helga.android.data.remote.dto.WeekplanRecipeDto
 import com.helga.android.data.sync.SyncEngine
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -30,9 +33,11 @@ import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
@@ -210,5 +215,25 @@ class SyncEngineTest {
         coVerify {
             recipeFeedbackDao.upsertAll(match { it.size == 1 && it[0].id == "f1" && it[0].liked == 1 })
         }
+    }
+
+    @Test
+    fun `recipe lock travels both ways through sync`() = runTest {
+        coEvery { api.pull(any()) } returns SyncPullResponse(
+            serverTs = 500L,
+            weekplanRecipes = listOf(
+                WeekplanRecipeDto(id = "w1", weekplanDayId = "d1", recipeId = "r1", isLocked = 1, updatedAt = 200L),
+            ),
+        )
+        coEvery { weekplanDao.dirtyWeekplanRecipes() } returns listOf(
+            WeekplanRecipeEntity(id = "w2", weekplanDayId = "d1", recipeId = "r2", isLocked = 1, updatedAt = 300L, dirty = 1),
+        )
+        val pushed = slot<SyncPushRequest>()
+        coEvery { api.push(capture(pushed)) } returns SyncPullResponse(serverTs = 500L)
+
+        engine.runFullSync()
+
+        coVerify { weekplanDao.upsertWeekplanRecipes(match { it.single().isLocked == 1 }) }
+        assertEquals(1, pushed.captured.weekplanRecipes.single().isLocked)
     }
 }

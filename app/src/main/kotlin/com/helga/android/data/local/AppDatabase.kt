@@ -46,7 +46,7 @@ import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.local.entity.WeekplanSettingsEntity
 
 @Database(
-    version = 36,
+    version = 37,
     exportSchema = true,
     entities = [
         RecipeEntity::class,
@@ -824,10 +824,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * wochenplan A17: Schloss pro Rezept statt pro Tag. Bestehende Tagessperren wandern auf
+         * die Rezepte des Tages; beide Seiten werden dirty markiert, damit der Server sie
+         * übernimmt (LWW über den neuen Zeitstempel).
+         */
+        private val MIGRATION_36_37 = object : Migration(36, 37) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val now = System.currentTimeMillis()
+                db.execSQL("ALTER TABLE weekplan_recipes ADD COLUMN isLocked INTEGER NOT NULL DEFAULT 0")
+                // Tagessperren (A10) auf die aktiven Rezepte des Tages übertragen (Interview Frage 17)
+                db.execSQL(
+                    """
+                    UPDATE weekplan_recipes SET isLocked = 1, updatedAt = $now, dirty = 1
+                    WHERE deleted = 0 AND weekplanDayId IN (
+                        SELECT id FROM weekplan_days WHERE isLocked = 1 AND deleted = 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("UPDATE weekplan_days SET isLocked = 0, updatedAt = $now, dirty = 1 WHERE isLocked = 1")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
                 .build()
     }
 }

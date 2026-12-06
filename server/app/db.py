@@ -224,6 +224,7 @@ CREATE TABLE IF NOT EXISTS weekplan_recipes (
     recipe_id       TEXT NOT NULL,
     position        INTEGER DEFAULT 0,
     meal_slot       TEXT NOT NULL DEFAULT '',
+    is_locked       INTEGER NOT NULL DEFAULT 0,
     updated_at      INTEGER NOT NULL DEFAULT 0,
     deleted         INTEGER NOT NULL DEFAULT 0
 );
@@ -506,6 +507,7 @@ ADDED_COLUMNS = {
     ],
     "weekplan_recipes": [
         ("meal_slot", "TEXT NOT NULL DEFAULT ''"),
+        ("is_locked", "INTEGER NOT NULL DEFAULT 0"),
     ],
 }
 

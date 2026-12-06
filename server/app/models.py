@@ -122,6 +122,7 @@ class WeekplanRecipeRecord(SyncRecord):
     recipe_id: str
     position: int = 0
     meal_slot: str = ""
+    is_locked: int = 0
 
 
 class WeekplanExtraRecord(SyncRecord):

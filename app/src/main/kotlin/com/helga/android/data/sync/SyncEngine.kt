@@ -431,7 +431,7 @@ private fun WeekplanDayDto.toEntity(): WeekplanDayEntity = WeekplanDayEntity(
 
 private fun WeekplanRecipeDto.toEntity(): WeekplanRecipeEntity = WeekplanRecipeEntity(
     id = id, weekplanDayId = weekplanDayId, recipeId = recipeId, position = position,
-    mealSlot = mealSlot, updatedAt = updatedAt, deleted = deleted, dirty = 0,
+    mealSlot = mealSlot, isLocked = isLocked, updatedAt = updatedAt, deleted = deleted, dirty = 0,
 )
 
 private fun WeekplanExtraDto.toEntity(): WeekplanExtraEntity = WeekplanExtraEntity(
@@ -446,7 +446,7 @@ private fun WeekplanDayEntity.toDto(): WeekplanDayDto = WeekplanDayDto(
 
 private fun WeekplanRecipeEntity.toDto(): WeekplanRecipeDto = WeekplanRecipeDto(
     id = id, updatedAt = updatedAt, deleted = deleted, weekplanDayId = weekplanDayId,
-    recipeId = recipeId, position = position, mealSlot = mealSlot,
+    recipeId = recipeId, position = position, mealSlot = mealSlot, isLocked = isLocked,
 )
 
 private fun WeekplanExtraEntity.toDto(): WeekplanExtraDto = WeekplanExtraDto(
