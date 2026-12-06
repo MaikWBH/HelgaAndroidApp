@@ -1,6 +1,6 @@
 # Feature: Wochenplan
 
-> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · **Aufgaben:** 1 offen (15 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · Folgewochen-Interview erledigt (11/11) · **Aufgaben:** 2 offen (15 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
 
 Dritter Bottom-Nav-Tab und Bindeglied zwischen Rezepten und Einkaufsliste.
 
@@ -343,6 +343,70 @@ läuft aber über denselben Weg (beachtet Schlösser, übernimmt alle Rezepte de
 Einkaufsliste" (der Einkaufswagen oben bleibt); geplant wird wie bisher der eingestellte
 Zeitraum (7/10/14 Tage ab Montag).
 
+### Interview Verschieben und Folgewoche (2026-12-06)
+
+**Ausgangswunsch:** Ein Rezept im Wochenplan per Knopfdruck an denselben Wochentag der
+nächsten Woche verschieben. Dazu der wiederkehrende Fehler, dass in einer zu planenden Woche
+Tage der Folgewoche auftauchen (A18). Beides gehört zusammen: Verschieben legt Tage in der
+Folgewoche an und würde den Fehler sonst jedes Mal auslösen. Drei Runden per `AskUserQuestion`.
+
+21. Welcher Planungszeitraum ist eingestellt?
+
+    **Antwort:** 7 Tage.
+
+22. Wird „+ Tag" (einzelne Woche um einen Tag verlängern) genutzt?
+
+    **Antwort:** Ja, ab und zu — bleibt, angehängte Tage werden ausdrücklich gemerkt.
+
+23. Was macht der neue Knopf mit dem Rezept?
+
+    **Antwort:** Verschieben: aus dieser Woche weg, am selben Wochentag der nächsten Woche
+    dazu, mit „Rückgängig".
+
+24. Wo sitzt der Knopf?
+
+    **Antwort:** Eigener Knopf neben dem Tausch-Knopf — ein Tipp; auf schmalen Handys bricht
+    die Knopfzeile um.
+
+25. Welche Tage zeigt eine Woche?
+
+    **Antwort:** Montag plus eingestellter Zeitraum, dazu nur die Tage, die in genau dieser
+    Woche mit „+ Tag" angehängt wurden. Tage der Folgewoche erscheinen nie von selbst.
+
+26. Ein angehängter Tag (z. B. der Montag nach dem Sonntag) ist zugleich ein Tag der
+    Folgewoche — wo erscheint er?
+
+    **Antwort:** In beiden Wochen; es ist derselbe Tag mit denselben Rezepten.
+
+27. Am Zieltag ist „Kein Kochen" markiert — was passiert beim Verschieben?
+
+    **Antwort:** Trotzdem verschieben; die Markierung „Kein Kochen" wird aufgehoben.
+
+28. Wird das verschobene Rezept am Zieltag festgesetzt?
+
+    **Antwort:** Ja, automatisch mit Schloss — bewusste Ausnahme zu Frage 19, weil „Woche neu
+    planen" es sonst in der nächsten Woche wieder entfernen würde.
+
+29. Am Zieltag steht schon ein Rezept — was passiert?
+
+    **Antwort:** Dazulegen; der Tag hat danach zwei Rezepte.
+
+30. Füllt „Plan erstellen" auch angehängte Tage?
+
+    **Antwort:** Ja; die Wochengrenzen gelten für alle angezeigten Tage.
+
+31. Lässt sich ein angehängter Tag wieder entfernen?
+
+    **Antwort:** Ja, „Tag abhängen": der Tag verschwindet aus dieser Woche, bleibt mit seinen
+    Rezepten in der Folgewoche.
+
+**Ohne Rückfrage entschieden** (Begründung jeweils unter „Entscheidungen"): Verschieben zeigt
+eine Hinweisleiste mit „Rückgängig" (wie A17), die Mahlzeit (Frühstück/Mittag/…) wandert mit;
+gemerkt wird ein angehängter Tag über das Montagsdatum seiner Woche (neue Spalte am Tag, Sync
+App + Server); „Abhängen" gibt es nur am letzten angehängten Tag; Verlängerungen von vor dem
+Update kennt die App nicht — solche Tage erscheinen danach nur noch in ihrer eigenen Woche;
+bei 10/14 Tagen überlappen die Wochen wie bisher.
+
 ## Ziele
 
 - „KI-Wochenplan"-Framing entfernt (Doku + totes String), Feature bleibt lokal wie es ist.
@@ -358,6 +422,10 @@ Zeitraum (7/10/14 Tage ab Montag).
   oder verlängern, ohne die globale 7/10/14-Tage-Einstellung zu ändern.
 - Plan erstellen ist zwei Tipps entfernt und nie versehentlich: Auswahl „Freie Tage füllen" /
   „Woche neu planen", Ergebnis direkt in der Woche, jederzeit „Rückgängig".
+- Eine Woche zeigt nur ihre eigenen Tage: Zeitraum ab Montag plus selbst angehängte Tage —
+  Export, Wochenbilanz und Planung zählen nichts aus der Folgewoche mit.
+- Ein Rezept wandert mit einem Tipp an denselben Wochentag der nächsten Woche, festgesetzt
+  und mit „Rückgängig".
 - Jedes eingeplante Rezept lässt sich per Knopf festsetzen oder gegen eine passende
   Alternative tauschen — ohne Vorschlagsfenster und ohne Tag aufzuklappen.
 - Die Mischung ist nachvollziehbar gesund: Kaloriengrenze pro Portion, Fleisch- und
@@ -610,9 +678,17 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       nur per Id (alle Tabellen).
 - [ ] **A18** — Folgewoche nicht mehr in der aktuellen Woche anzeigen (siehe „Bugs", Fund vom
       2026-12-05): Das 14-Tage-Fenster aus A15 zeigt bereits angelegte Tage der nächsten Woche
-      mit an; Export „ganze Woche", `weekBalance` und `weekNutrition` zählen sie mit. Braucht
-      eine Entscheidung, wie einmalig verlängerte Tage („+ Tag") von Tagen der Folgewoche zu
-      unterscheiden sind · M · Impact mittel
+      mit an; Export „ganze Woche", `weekBalance` und `weekNutrition` zählen sie mit.
+      Entschieden im Folgewochen-Interview (Fragen 21–22, 25–26, 30–31): eine Woche zeigt
+      Montag + eingestellten Zeitraum plus die Tage, die mit „+ Tag" an genau diese Woche
+      angehängt wurden (neue Spalte `WeekplanDayEntity.appendedToWeek` = Montagsdatum, Room
+      38, Sync App + Server); angehängte Tage erscheinen auch in der Folgewoche, werden
+      mitgeplant und lassen sich am Ende wieder „abhängen" · M · Impact hoch
+- [ ] **A19** — Rezept in die nächste Woche verschieben (Nutzerwunsch 2026-12-06, Fragen
+      23–24, 27–29): Knopf neben dem Tausch-Knopf; das Rezept wandert an denselben Wochentag
+      der nächsten Woche, wird dort festgesetzt, legt sich zu vorhandenen Rezepten dazu, hebt
+      „Kein Kochen" am Zieltag auf; Hinweisleiste mit „Rückgängig". Setzt A18 voraus, sonst
+      taucht der Zieltag in der aktuellen Woche auf · S · Impact mittel
 
 _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 
@@ -635,4 +711,9 @@ _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 | 2026-12-05 | „Letzte Woche übernehmen" bleibt im Überlaufmenü, beachtet Schlösser, übernimmt alle Rezepte eines Tages (mit Mahlzeiten-Tag) und bietet „Rückgängig" | Ohne Rückfrage: hing am entfallenden `ProposalSheet`; gleiche Regeln wie „Woche neu planen" |
 | 2026-12-05 | Folgewochen-Anzeige (A18) nicht in A17 | Eigener Fehler aus A15 mit eigener Modellfrage; A17 plant wie bisher nur den eingestellten Zeitraum ab Montag |
 | 2026-12-05 | „Woche neu planen" ist nur aktiv, wenn mindestens ein Tag ohne festes Rezept da ist; sonst „Nichts zu planen" | Ohne Rückfrage: Randfall „alle Tage festgesetzt"; ein „neu planen", das nichts plant, sondern nur lose Zusatzrezepte löscht, wäre überraschend — die entfernt man dann einzeln |
+| 2026-12-06 | Woche = Montag + Zeitraum + ausdrücklich angehängte Tage; angehängter Tag gehört über `appendedToWeek` (Montagsdatum) zu seiner Woche und erscheint zusätzlich in der Folgewoche | Nutzerentscheidung Fragen 25–26; das Montagsdatum statt eines Ja/Nein-Merkers bleibt eindeutig, auch wenn sich der Zeitraum später ändert |
+| 2026-12-06 | Angehängte Tage werden mitgeplant; „Tag abhängen" nur am letzten angehängten Tag, entfernt nur die Zugehörigkeit, nicht den Tag | Nutzerentscheidung Fragen 30–31; nur am Ende abhängen hält die Woche lückenlos, und der Tag samt Rezepten gehört weiter zur Folgewoche |
+| 2026-12-06 | Verlängerungen von vor dem Update werden nicht erraten | Ohne Rückfrage: ein angehängter Tag und ein Tag der Folgewoche sehen in der Datenbank gleich aus; betroffen sind höchstens laufende Wochen, ein Tipp auf „+ Tag" stellt es wieder her |
+| 2026-12-06 | Verschieben = +7 Tage, festgesetzt, dazulegen, „Kein Kochen" aufheben, Mahlzeit bleibt, „Rückgängig" | Nutzerentscheidung Fragen 23–24, 27–29; Mahlzeit und „Rückgängig" ohne Rückfrage nach dem Muster aus A17 |
+| 2026-12-06 | Umsetzungsplan A18 + A19 in fünf Tasks; welche Tage zur Woche gehören, entscheiden reine Funktionen (`WeekplanWeek.kt`), Verschieben ändert nur den Tag des Eintrags | Plan: [A18-A19-folgewoche-verschieben.md](A18-A19-folgewoche-verschieben.md); ein Filter an `days` repariert Export, Bilanz, Nährwerte und Planung auf einmal |
 | 2026-12-05 | Umsetzungsplan A17 in sieben Tasks, Planer als reine Funktionen mit festem Zufall testbar; vorab in einem Wegwerf-Prototyp vollständig gebaut und geprüft | Plan: [A17-wochenplan-vereinfachen.md](A17-wochenplan-vereinfachen.md); der Prototyp deckte den Alphabet-Vorzug auf |

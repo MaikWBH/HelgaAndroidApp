@@ -174,7 +174,8 @@ empirisch gegen den alten Code verifiziert (schlagen dort nachweislich fehl).
 | Punkt | Inhalt |
 |-------|--------|
 | ✅ **wochenplan A17** | Planerstellung vereinfachen: Auswahl „Freie Tage füllen"/„Woche neu planen", Ergebnis direkt in die Woche mit „Rückgängig", Schloss + Tausch-Knopf pro Rezept, Regler im Erstellen-Sheet, Generator-Fehler behoben. Interview erledigt, Schritt-für-Schritt-Plan: [wochenplan/A17-wochenplan-vereinfachen.md](wochenplan/A17-wochenplan-vereinfachen.md) |
-| ⬜ **wochenplan A18** | Folgewoche erscheint in der aktuellen Woche (Fund aus der A17-Analyse) — braucht eigene Modellentscheidung |
+| ⬜ **wochenplan A18** | Folgewoche erscheint nicht mehr in der aktuellen Woche: Woche = Montag + Zeitraum + selbst angehängte Tage („+ Tag" merkt sich seine Woche, „Tag abhängen"). Interview erledigt, Plan: [wochenplan/A18-A19-folgewoche-verschieben.md](wochenplan/A18-A19-folgewoche-verschieben.md) |
+| ⬜ **wochenplan A19** | Rezept per Knopf an denselben Wochentag der nächsten Woche verschieben (festgesetzt, mit „Rückgängig"). Gleicher Plan wie A18 |
 
 ---
 
