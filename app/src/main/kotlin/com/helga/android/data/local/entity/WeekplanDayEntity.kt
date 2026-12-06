@@ -24,6 +24,11 @@ data class WeekplanDayEntity(
     // LEGACY: Tages-Schloss (wochenplan A10) durch WeekplanRecipeEntity.isLocked ersetzt
     // (wochenplan A17, MIGRATION_36_37). Spalte bleibt für Sync-Kompatibilität erhalten.
     val isLocked: Int = 0,
+    /**
+     * ISO-Montag der Woche, an die dieser Tag mit „+ Tag" angehängt wurde; leer = nicht angehängt.
+     * Der Tag gehört trotzdem auch zu seiner eigenen Woche (wochenplan A18).
+     */
+    val appendedToWeek: String = "",
     val updatedAt: Long = 0L,
     val deleted: Int = 0,
     val dirty: Int = 0,

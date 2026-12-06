@@ -17,6 +17,7 @@ import com.helga.android.data.local.dao.WeekplanConstraintsDao
 import com.helga.android.data.local.dao.WeekplanDao
 import com.helga.android.data.local.dao.WeekplanSettingsDao
 import com.helga.android.data.local.entity.RecipeEntity
+import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApi
@@ -25,6 +26,7 @@ import com.helga.android.data.remote.dto.RecipeDto
 import com.helga.android.data.remote.dto.RecipeFeedbackDto
 import com.helga.android.data.remote.dto.SyncPullResponse
 import com.helga.android.data.remote.dto.SyncPushRequest
+import com.helga.android.data.remote.dto.WeekplanDayDto
 import com.helga.android.data.remote.dto.WeekplanRecipeDto
 import com.helga.android.data.sync.SyncEngine
 import io.mockk.Runs
@@ -235,5 +237,25 @@ class SyncEngineTest {
 
         coVerify { weekplanDao.upsertWeekplanRecipes(match { it.single().isLocked == 1 }) }
         assertEquals(1, pushed.captured.weekplanRecipes.single().isLocked)
+    }
+
+    @Test
+    fun `appended week travels both ways through sync`() = runTest {
+        coEvery { api.pull(any()) } returns SyncPullResponse(
+            serverTs = 500L,
+            weekplanDays = listOf(
+                WeekplanDayDto(id = "d1", planDate = "2026-12-14", appendedToWeek = "2026-12-07", updatedAt = 200L),
+            ),
+        )
+        coEvery { weekplanDao.dirtyDays() } returns listOf(
+            WeekplanDayEntity(id = "d2", planDate = "2026-12-15", appendedToWeek = "2026-12-07", updatedAt = 300L, dirty = 1),
+        )
+        val pushed = slot<SyncPushRequest>()
+        coEvery { api.push(capture(pushed)) } returns SyncPullResponse(serverTs = 500L)
+
+        engine.runFullSync()
+
+        coVerify { weekplanDao.upsertDays(match { it.single().appendedToWeek == "2026-12-07" }) }
+        assertEquals("2026-12-07", pushed.captured.weekplanDays.single().appendedToWeek)
     }
 }

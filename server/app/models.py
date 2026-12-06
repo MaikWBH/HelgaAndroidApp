@@ -115,6 +115,7 @@ class WeekplanDayRecord(SyncRecord):
     is_guest_day: int = 0
     is_skipped: int = 0
     is_locked: int = 0
+    appended_to_week: str = ""
 
 
 class WeekplanRecipeRecord(SyncRecord):

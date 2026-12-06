@@ -48,7 +48,7 @@ TABLE_COLUMNS: Dict[str, List[str]] = {
     ],
     "weekplan_days": [
         "id", "plan_date", "note", "is_quick_day", "is_guest_day", "is_skipped", "is_locked",
-        "updated_at", "deleted",
+        "appended_to_week", "updated_at", "deleted",
     ],
     "weekplan_recipes": [
         "id", "weekplan_day_id", "recipe_id", "position", "meal_slot", "is_locked", "updated_at",

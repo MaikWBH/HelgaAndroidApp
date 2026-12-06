@@ -174,6 +174,7 @@ data class WeekplanDayDto(
     @Json(name = "is_guest_day") val isGuestDay: Int = 0,
     @Json(name = "is_skipped") val isSkipped: Int = 0,
     @Json(name = "is_locked") val isLocked: Int = 0,
+    @Json(name = "appended_to_week") val appendedToWeek: String = "",
 )
 
 @JsonClass(generateAdapter = true)
