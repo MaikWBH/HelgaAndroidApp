@@ -6,6 +6,7 @@ import com.helga.android.data.local.dao.WeekplanDao
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
+import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.repository.WeekplanRepository
 import com.helga.android.ui.weekplan.WeekBalance
 import com.helga.android.ui.weekplan.WeekplanViewModel
@@ -24,6 +25,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
  * Die Fleisch/Fisch/Veggie-Zeile der Woche muss Planen, Tauschen und „Rückgängig" folgen
@@ -44,7 +47,7 @@ class WeekplanViewModelBalanceTest {
 
     @Test
     fun `week balance follows planned, swapped and undone recipes`() = runTest {
-        val day = WeekplanDayEntity(id = "d1", planDate = "2026-12-07")
+        val day = WeekplanDayEntity(id = "d1", planDate = LocalDate.now().with(DayOfWeek.MONDAY).toString())
         val entries = MutableStateFlow<List<WeekplanRecipeEntity>>(emptyList())
         val repository = mockk<WeekplanRepository>(relaxed = true) {
             every { observeDaysBetween(any(), any()) } returns flowOf(listOf(day))
@@ -68,7 +71,7 @@ class WeekplanViewModelBalanceTest {
             weekplanDao = weekplanDao,
             weekplanSettingsDao = mockk(relaxed = true),
             weekplanConstraintsDao = mockk(relaxed = true),
-            preferences = mockk(relaxed = true),
+            preferences = mockk<AppPreferences>(relaxed = true) { every { weekplanDays } returns flowOf(7) },
             syncScheduler = mockk(relaxed = true),
             apiFactory = mockk(relaxed = true),
         )

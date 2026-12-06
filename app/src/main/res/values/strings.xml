@@ -343,6 +343,7 @@
         <item quantity="other">%d Rezepte eingeplant</item>
     </plurals>
     <string name="weekplan_swapped">Ersetzt durch %s</string>
+    <string name="weekplan_moved">Auf %1$s verschoben</string>
     <string name="weekplan_undo">Rückgängig</string>
     <string name="weekplan_nothing_to_plan">Nichts zu planen – alle Tage sind belegt oder ausgelassen</string>
     <string name="weekplan_no_alternative">Keine weitere passende Alternative gefunden</string>

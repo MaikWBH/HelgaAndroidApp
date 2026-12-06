@@ -74,6 +74,8 @@ sealed interface WeekplanEvent {
     /** Plan erstellt oder Vorwoche übernommen: [count] Rezepte neu eingeplant. */
     data class Planned(val count: Int, val warning: String?, override val undo: WeekplanUndo) : WeekplanEvent
     data class Swapped(val recipeName: String, override val undo: WeekplanUndo) : WeekplanEvent
+    /** Rezept in die nächste Woche verschoben (wochenplan A19); [targetDate] ist ISO. */
+    data class Moved(val targetDate: String, override val undo: WeekplanUndo) : WeekplanEvent
     data object NothingToPlan : WeekplanEvent
     data object NoRecipes : WeekplanEvent
     data object NoAlternative : WeekplanEvent
@@ -111,21 +113,30 @@ class WeekplanViewModel @Inject constructor(
         "KW $kw · ${monday.format(fmt)}–${sunday.format(fmt)}"
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
-    val days: StateFlow<List<WeekplanDayEntity>> = _weekOffset.flatMapLatest { offset ->
-        val monday = mondayForOffset(offset)
-        val fmt = DateTimeFormatter.ISO_LOCAL_DATE
-        // Fenster bis zum Maximum der Zeitraum-Einstellung (7/10/14 Tage) statt fest auf
-        // Mo-So begrenzt – sonst blieben Tage 8-14 bei einer 10/14-Tage-Einstellung
-        // unsichtbar, und eine einmalige Verlängerung (addDayToWeek) hätte nichts anzuzeigen.
-        repository.observeDaysBetween(
-            startDate = monday.format(fmt),
-            endDate = monday.plusDays(13).format(fmt),
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /**
+     * Die Tage der angezeigten Woche (wochenplan A18): Montag + eingestellter Zeitraum plus die
+     * Tage, die mit „+ Tag" an genau diese Woche angehängt wurden. Gelesen wird das 14-Tage-
+     * Fenster, damit angehängte Tage vorkommen; Tage der Folgewoche filtert [weekDays] heraus.
+     */
+    val days: StateFlow<List<WeekplanDayEntity>> = combine(_weekOffset, preferences.weekplanDays, ::Pair)
+        .flatMapLatest { (offset, planDays) ->
+            val monday = mondayForOffset(offset)
+            val fmt = DateTimeFormatter.ISO_LOCAL_DATE
+            repository.observeDaysBetween(
+                startDate = monday.format(fmt),
+                endDate = monday.plusDays(MAX_WEEK_DAYS - 1L).format(fmt),
+            ).map { weekDays(monday, planDays, it) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Ob für die aktuell angezeigte Woche noch ein weiterer Tag angehängt werden kann (Deckel 14). */
-    val canExtendWeek: StateFlow<Boolean> = days.map { it.size < 14 }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    /** Ob für die angezeigte Woche noch ein weiterer Tag angehängt werden kann (Deckel 14). */
+    val canExtendWeek: StateFlow<Boolean> = combine(_weekOffset, days) { offset, shown ->
+        nextDayToAppend(mondayForOffset(offset), shown) != null
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Der Tag, den „Tag abhängen" entfernen würde, sonst `null` (wochenplan A18). */
+    val detachableDay: StateFlow<WeekplanDayEntity?> = combine(_weekOffset, days) { offset, shown ->
+        lastDetachableDay(mondayForOffset(offset), shown)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val weekplanRecipes: StateFlow<List<WeekplanRecipeEntity>> = _selectedDayId
         .flatMapLatest { id ->
@@ -235,8 +246,8 @@ class WeekplanViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekplanConstraintsEntity())
 
     /** Zahlen für das Erstellen-Sheet: freie Tage, neu zu belegende Tage, feste Rezepte. */
-    val planPreview: StateFlow<PlanPreview> = combine(days, weekRecipes, preferences.weekplanDays) { dayList, recipesByDay, planDays ->
-        planPreview(dayList.take(planDays), recipesByDay)
+    val planPreview: StateFlow<PlanPreview> = combine(days, weekRecipes) { dayList, recipesByDay ->
+        planPreview(dayList, recipesByDay)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanPreview())
 
     val feedbackForSelectedDay: StateFlow<Map<String, Int>> = _selectedDayId
@@ -373,19 +384,43 @@ class WeekplanViewModel @Inject constructor(
     }
 
     /**
-     * Verlängert die aktuell angezeigte Woche einmalig um einen Tag (bis zu 14 Tage ab
-     * Montag), ohne die globale Zeitraum-Einstellung zu ändern.
+     * Verlängert die angezeigte Woche einmalig um einen Tag (bis zu 14 Tage ab Montag), ohne
+     * die globale Zeitraum-Einstellung zu ändern. Ein Tag jenseits des Zeitraums merkt sich
+     * seine Woche (`appendedToWeek`), sonst würde er der Folgewoche zugerechnet (wochenplan A18).
      */
     fun addDayToWeek() {
         viewModelScope.launch {
             val monday = mondayForOffset(_weekOffset.value)
-            val fmt = DateTimeFormatter.ISO_LOCAL_DATE
-            val maxDate = monday.plusDays(13)
-            val lastDate = days.value.maxOfOrNull { LocalDate.parse(it.planDate, fmt) }
-                ?: monday.minusDays(1)
-            if (lastDate >= maxDate) return@launch
-            repository.getOrCreateDay(lastDate.plusDays(1).format(fmt))
+            val date = nextDayToAppend(monday, days.value) ?: return@launch
+            val day = repository.getOrCreateDay(date.format(DateTimeFormatter.ISO_LOCAL_DATE))
+            val planDays = preferences.weekplanDays.first()
+            if (date >= monday.plusDays(planDays.toLong())) {
+                repository.setAppendedToWeek(day.id, monday.toString())
+            }
             syncScheduler.triggerOneShot()
+        }
+    }
+
+    /** „Tag abhängen" (wochenplan A18): nimmt den Tag aus dieser Woche, löscht aber nichts. */
+    fun detachDay(day: WeekplanDayEntity) {
+        viewModelScope.launch {
+            repository.setAppendedToWeek(day.id, "")
+            if (_selectedDayId.value == day.id) _selectedDayId.value = null
+            syncScheduler.triggerOneShot()
+        }
+    }
+
+    /**
+     * „In nächste Woche verschieben" (wochenplan A19): derselbe Wochentag, eine Woche später,
+     * festgesetzt, mit „Rückgängig". [planDate] ist das Datum des Tages, an dem der Eintrag steht.
+     */
+    fun moveToNextWeek(entry: WeekplanRecipeEntity, planDate: String) {
+        viewModelScope.launch {
+            val target = sameWeekdayNextWeek(planDate)
+            val undo = repository.moveRecipe(entry, target)
+            recordHistory(entry.recipeId, target)
+            syncScheduler.triggerOneShot()
+            _events.emit(WeekplanEvent.Moved(target, undo))
         }
     }
 
@@ -508,9 +543,8 @@ class WeekplanViewModel @Inject constructor(
         return filterCandidateRecipes(candidates, constraints, ingredientsByRecipe, warnings)
     }
 
-    /** Der eingestellte Planungszeitraum (7/10/14 Tage) ab Montag der angezeigten Woche. */
-    private suspend fun planningWindow(): List<WeekplanDayEntity> =
-        days.value.take(preferences.weekplanDays.first())
+    /** Alle Tage der angezeigten Woche, angehängte eingeschlossen (wochenplan A18, Frage 30). */
+    private fun planningWindow(): List<WeekplanDayEntity> = days.value
 
     /** Aktive Rezepte ohne kürzlich gekochte (Wiederholungssperre), durch die gemeinsamen Filter. */
     private suspend fun candidatePool(

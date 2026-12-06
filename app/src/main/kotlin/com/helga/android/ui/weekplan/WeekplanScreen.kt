@@ -1177,6 +1177,11 @@ private fun weekplanEventMessage(context: Context, event: WeekplanEvent): String
         event.warning?.let { append("\n").append(it) }
     }
     is WeekplanEvent.Swapped -> context.getString(R.string.weekplan_swapped, event.recipeName)
+    is WeekplanEvent.Moved -> context.getString(
+        R.string.weekplan_moved,
+        LocalDate.parse(event.targetDate)
+            .format(DateTimeFormatter.ofPattern("EEEE, dd.MM.", Locale.getDefault())),
+    )
     WeekplanEvent.NothingToPlan -> context.getString(R.string.weekplan_nothing_to_plan)
     WeekplanEvent.NoRecipes -> context.getString(R.string.weekplan_no_recipes_error)
     WeekplanEvent.NoAlternative -> context.getString(R.string.weekplan_no_alternative)
