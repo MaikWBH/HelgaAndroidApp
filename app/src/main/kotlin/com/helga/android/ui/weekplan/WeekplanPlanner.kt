@@ -9,6 +9,7 @@ import com.helga.android.data.model.NewWeekplanEntry
 import com.helga.android.data.model.PlanChange
 import com.squareup.moshi.Moshi
 import java.time.LocalDate
+import kotlin.random.Random
 
 /*
  * Reine Planungslogik des Wochenplans (wochenplan A17) — ohne Room, ohne ViewModel, mit
@@ -22,6 +23,8 @@ enum class ProteinCategory { MEAT, FISH, VEG, OTHER }
 private val MEAT_TYPES = setOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein")
 private val FISH_TYPES = setOf("fisch", "fish", "meeresfrüchte", "seafood")
 private val VEG_TYPES = setOf("vegetarisch", "vegetarian", "vegan")
+private val QUICK_EFFORTS = setOf("einfach", "easy", "schnell", "quick", "15min", "20min", "30min")
+private val FANCY_EFFORTS = setOf("aufwendig", "elaborate", "gourmet", "fancy")
 
 /** Englische und deutsche Synonyme, unabhängig von Groß-/Kleinschreibung. */
 fun proteinCategory(proteinType: String): ProteinCategory = when (proteinType.trim().lowercase()) {
@@ -117,6 +120,23 @@ fun filterCandidateRecipes(
     return seasonFiltered.ifEmpty { kcalFilteredSafe }
 }
 
+/** Wochen-Regeln aus den Reglern; [minFish] ist fest 1 (Vereinfachungs-Interview Frage 15). */
+data class PlanRules(
+    val maxMeat: Int,
+    val maxFish: Int,
+    val minVeg: Int,
+    val minFish: Int = 1,
+)
+
+fun WeekplanConstraintsEntity.toPlanRules(): PlanRules =
+    PlanRules(maxMeat = maxMeatPerWeek, maxFish = maxFishPerWeek, minVeg = minVegetarianPerWeek)
+
+/** Vorlieben fürs Ranking: Feedback-Summe je Rezept, Favorit (+2), Bio-Tag (+1). */
+data class PlanScoring(
+    val feedbackScores: Map<String, Int> = emptyMap(),
+    val organicIds: Set<String> = emptySet(),
+)
+
 enum class PlanMode { FILL_EMPTY, REPLAN }
 
 /**
@@ -166,6 +186,170 @@ fun planPreview(days: List<WeekplanDayEntity>, recipesByDay: Map<String, List<We
         replanDays = replan.daysToFill.size,
         lockedRecipes = replan.kept.size,
     )
+}
+
+/**
+ * Erlaubte Kategorien für den nächsten Platz: Obergrenzen für Fleisch und Fisch gelten immer
+ * unabhängig voneinander. [remainingSlots] = noch zu belegende Plätze inklusive diesem; reichen
+ * sie gerade noch für die fehlenden Veggie-/Fisch-Gerichte, sind nur diese erlaubt. `null` =
+ * Mindestwerte nicht erzwingen (Tausch-Knopf). Fehlt eine Kategorie im Pool, wird sie nicht
+ * erzwungen.
+ */
+internal fun allowedCategories(
+    counts: Map<ProteinCategory, Int>,
+    rules: PlanRules,
+    remainingSlots: Int?,
+    available: Set<ProteinCategory>,
+): Set<ProteinCategory> {
+    val meat = counts[ProteinCategory.MEAT] ?: 0
+    val fish = counts[ProteinCategory.FISH] ?: 0
+    val veg = counts[ProteinCategory.VEG] ?: 0
+    val allowed = buildSet {
+        add(ProteinCategory.VEG)
+        add(ProteinCategory.OTHER)
+        if (meat < rules.maxMeat) add(ProteinCategory.MEAT)
+        if (fish < rules.maxFish) add(ProteinCategory.FISH)
+    }
+    if (remainingSlots == null) return allowed
+    val needVeg = if (ProteinCategory.VEG in available) (rules.minVeg - veg).coerceAtLeast(0) else 0
+    val needFish = if (ProteinCategory.FISH in available) {
+        (minOf(rules.minFish, rules.maxFish) - fish).coerceAtLeast(0)
+    } else {
+        0
+    }
+    val required = buildSet {
+        if (needVeg > 0) add(ProteinCategory.VEG)
+        if (needFish > 0) add(ProteinCategory.FISH)
+    }
+    return if (required.isNotEmpty() && needVeg + needFish >= remainingSlots) required else allowed
+}
+
+private fun score(recipe: RecipeEntity, scoring: PlanScoring): Int =
+    (scoring.feedbackScores[recipe.id] ?: 0) +
+        (if (recipe.isFavorite == 1) 2 else 0) +
+        (if (recipe.id in scoring.organicIds) 1 else 0)
+
+/**
+ * Wählt ein Rezept für einen Platz: erlaubte Kategorie → [prefer] (gleiche Art beim Tauschen)
+ * → Aufwand passend zu Schnell-/Gästetag → Ranking (Score absteigend, dann seltenere Küche) →
+ * Zufall aus den besten 40 %. Jede Stufe fällt auf die vorherige zurück, wenn sie leer wäre.
+ * Vor dem (stabilen) Sortieren wird gemischt — sonst gewännen bei Gleichstand immer die
+ * alphabetisch ersten Rezepte, weil der Pool nach Namen sortiert aus Room kommt.
+ */
+internal fun pickRecipe(
+    day: WeekplanDayEntity,
+    candidates: List<RecipeEntity>,
+    counts: Map<ProteinCategory, Int>,
+    rules: PlanRules,
+    remainingSlots: Int?,
+    usedCuisines: List<String>,
+    scoring: PlanScoring,
+    random: Random,
+    prefer: ProteinCategory? = null,
+): RecipeEntity? {
+    if (candidates.isEmpty()) return null
+    val allowed = allowedCategories(counts, rules, remainingSlots, candidates.map { it.category }.toSet())
+    val byCategory = candidates.filter { it.category in allowed }.ifEmpty { candidates }
+    val byPreference = byCategory.filter { it.category == prefer }.ifEmpty { byCategory }
+    val byEffort = when {
+        day.isQuickDay == 1 -> byPreference.filter { it.effort.lowercase() in QUICK_EFFORTS }
+        day.isGuestDay == 1 -> byPreference.filter { it.effort.lowercase() in FANCY_EFFORTS }
+        else -> byPreference
+    }.ifEmpty { byPreference }
+    val ranked = byEffort.shuffled(random).sortedWith(
+        compareByDescending<RecipeEntity> { score(it, scoring) }
+            .thenBy { recipe ->
+                val cuisine = recipe.cuisine.lowercase()
+                if (cuisine.isBlank()) 0 else usedCuisines.count { it == cuisine }
+            },
+    )
+    return ranked.take(maxOf(1, (ranked.size * 0.4).toInt())).random(random)
+}
+
+private fun cuisinesOf(recipes: List<RecipeEntity>): List<String> =
+    recipes.map { it.cuisine.lowercase() }.filter { it.isNotBlank() }
+
+/**
+ * Belegt [daysToFill] mit je einem Rezept aus dem bereits gefilterten [pool]. [kept] bleibt in
+ * der Woche: zählt zur Balance und wird nicht noch einmal gewählt. Reicht der Pool nicht,
+ * dürfen sich Rezepte wiederholen.
+ */
+fun planWeek(
+    daysToFill: List<WeekplanDayEntity>,
+    pool: List<RecipeEntity>,
+    kept: List<RecipeEntity>,
+    rules: PlanRules,
+    scoring: PlanScoring,
+    random: Random = Random.Default,
+): List<NewWeekplanEntry> {
+    val counts = kept.groupingBy { it.category }.eachCount().toMutableMap()
+    val usedIds = kept.map { it.id }.toMutableSet()
+    val usedCuisines = cuisinesOf(kept).toMutableList()
+    val entries = mutableListOf<NewWeekplanEntry>()
+    daysToFill.forEachIndexed { index, day ->
+        val chosen = pickRecipe(
+            day = day,
+            candidates = pool.filter { it.id !in usedIds }.ifEmpty { pool },
+            counts = counts,
+            rules = rules,
+            remainingSlots = daysToFill.size - index,
+            usedCuisines = usedCuisines,
+            scoring = scoring,
+            random = random,
+        ) ?: return@forEachIndexed
+        entries += NewWeekplanEntry(dayId = day.id, recipeId = chosen.id)
+        usedIds += chosen.id
+        counts.merge(chosen.category, 1, Int::plus)
+        cuisinesOf(listOf(chosen)).forEach(usedCuisines::add)
+    }
+    return entries
+}
+
+/**
+ * Alternative für einen Eintrag (Tausch-Knopf): gleiche Art wie [current] bevorzugt,
+ * Obergrenzen der übrigen Woche eingehalten, Mindestwerte nicht erzwungen. [weekOthers] = alle
+ * anderen Rezepte der Woche, [excludeIds] = aktuelles und bereits verworfene Rezepte.
+ * `null`, wenn nichts mehr passt.
+ */
+fun pickAlternative(
+    day: WeekplanDayEntity,
+    current: RecipeEntity?,
+    pool: List<RecipeEntity>,
+    weekOthers: List<RecipeEntity>,
+    excludeIds: Set<String>,
+    rules: PlanRules,
+    scoring: PlanScoring,
+    random: Random = Random.Default,
+): RecipeEntity? {
+    val otherIds = weekOthers.map { it.id }.toSet()
+    return pickRecipe(
+        day = day,
+        candidates = pool.filter { it.id !in excludeIds && it.id !in otherIds },
+        counts = weekOthers.groupingBy { it.category }.eachCount(),
+        rules = rules,
+        remainingSlots = null,
+        usedCuisines = cuisinesOf(weekOthers),
+        scoring = scoring,
+        random = random,
+        prefer = current?.category,
+    )
+}
+
+/**
+ * Merkt je Eintrag, welche Rezepte der Tausch-Knopf schon gezeigt hat, damit wiederholtes Tippen
+ * jedes Mal ein neues Rezept bringt (Vereinfachungs-Interview Frage 11). Sind alle durch,
+ * beginnt die Runde mit [restart] von vorn.
+ */
+class SwapHistory {
+    private val shown = mutableMapOf<String, MutableSet<String>>()
+
+    /** Das aktuelle Rezept als gezeigt vermerken und alle bisher gezeigten liefern. */
+    fun excluded(entryId: String, currentRecipeId: String): Set<String> =
+        shown.getOrPut(entryId) { mutableSetOf() }.apply { add(currentRecipeId) }.toSet()
+
+    fun restart(entryId: String, currentRecipeId: String) {
+        shown[entryId] = mutableSetOf(currentRecipeId)
+    }
 }
 
 /**
