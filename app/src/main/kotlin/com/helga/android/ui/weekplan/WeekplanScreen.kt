@@ -154,6 +154,7 @@ fun WeekplanScreen(
     val weekNutrition by viewModel.weekNutrition.collectAsStateWithLifecycle()
     val userAllergies by viewModel.userAllergies.collectAsStateWithLifecycle()
     val canExtendWeek by viewModel.canExtendWeek.collectAsStateWithLifecycle()
+    val detachable by viewModel.detachableDay.collectAsStateWithLifecycle()
     var exportPicker by remember { mutableStateOf<String?>(null) }
     var showCreateSheet by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -410,21 +411,41 @@ fun WeekplanScreen(
                         },
                         onToggleRecipeLock = viewModel::toggleRecipeLock,
                         onSwapRecipe = viewModel::swapRecipe,
+                        onMoveRecipe = { entry -> viewModel.moveToNextWeek(entry, day.planDate) },
                         feedbackMap = feedbackMap,
                         onFeedback = { recipeId, liked -> viewModel.setFeedback(recipeId, day.planDate, liked) },
                         onSetMealSlot = viewModel::setMealSlot,
                         onToggleMarker = { markerId -> viewModel.toggleMarkerOnDay(day.id, markerId) },
                     )
                 }
-                if (canExtendWeek) {
+                if (canExtendWeek || detachable != null) {
                     item(key = "add_day") {
-                        OutlinedButton(
-                            onClick = viewModel::addDayToWeek,
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.weekplan_add_day))
+                            if (canExtendWeek) {
+                                OutlinedButton(
+                                    onClick = viewModel::addDayToWeek,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    // Dekorativ: der Text daneben nennt die Aktion
+                                    Icon(Icons.Filled.Add, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.weekplan_add_day))
+                                }
+                            }
+                            detachable?.let { lastDay ->
+                                OutlinedButton(
+                                    onClick = { viewModel.detachDay(lastDay) },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    // Dekorativ: der Text daneben nennt die Aktion
+                                    Icon(Icons.Filled.Remove, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.weekplan_detach_day))
+                                }
+                            }
                         }
                     }
                 }
@@ -461,6 +482,7 @@ private fun DayCard(
     onToggleSkip: () -> Unit,
     onToggleRecipeLock: (WeekplanRecipeEntity) -> Unit,
     onSwapRecipe: (WeekplanRecipeEntity) -> Unit,
+    onMoveRecipe: (WeekplanRecipeEntity) -> Unit,
     feedbackMap: Map<String, Int>,
     onFeedback: (recipeId: String, liked: Int) -> Unit,
     onSetMealSlot: (WeekplanRecipeEntity, String) -> Unit,
@@ -582,6 +604,7 @@ private fun DayCard(
                         onNavigate = { onNavigateToRecipe(entry.recipeId) },
                         onToggleLock = { onToggleRecipeLock(entry) },
                         onSwap = { onSwapRecipe(entry) },
+                        onMoveToNextWeek = { onMoveRecipe(entry) },
                         onRemove = { onRemoveRecipe(entry) },
                         onThumbUp = { onFeedback(entry.recipeId, 1) },
                         onThumbDown = { onFeedback(entry.recipeId, -1) },
@@ -747,6 +770,7 @@ private fun DayCard(
                         onNavigate = { onNavigateToRecipe(entry.recipeId) },
                         onToggleLock = { onToggleRecipeLock(entry) },
                         onSwap = { onSwapRecipe(entry) },
+                        onMoveToNextWeek = { onMoveRecipe(entry) },
                     )
                 }
 
@@ -836,6 +860,7 @@ private fun RecipeItemRow(
     onNavigate: () -> Unit,
     onToggleLock: () -> Unit,
     onSwap: () -> Unit,
+    onMoveToNextWeek: () -> Unit,
     onRemove: () -> Unit,
     onThumbUp: () -> Unit,
     onThumbDown: () -> Unit,
@@ -908,7 +933,12 @@ private fun RecipeItemRow(
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                     )
                 }
-                RecipePlanActions(locked = locked, onToggleLock = onToggleLock, onSwap = onSwap)
+                RecipePlanActions(
+                    locked = locked,
+                    onToggleLock = onToggleLock,
+                    onSwap = onSwap,
+                    onMoveToNextWeek = onMoveToNextWeek,
+                )
             }
         }
         IconButton(onClick = onRemove) {
@@ -930,6 +960,7 @@ private fun DayPreviewRecipeRow(
     onNavigate: () -> Unit,
     onToggleLock: () -> Unit,
     onSwap: () -> Unit,
+    onMoveToNextWeek: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -981,16 +1012,27 @@ private fun DayPreviewRecipeRow(
         if (mealSlot.isNotBlank()) {
             MealSlotBadge(mealSlot = mealSlot, onMealSlotChange = null)
         }
-        RecipePlanActions(locked = locked, onToggleLock = onToggleLock, onSwap = onSwap)
+        RecipePlanActions(
+                    locked = locked,
+                    onToggleLock = onToggleLock,
+                    onSwap = onSwap,
+                    onMoveToNextWeek = onMoveToNextWeek,
+                )
     }
 }
 
 /**
- * Schloss + Tausch-Knopf je Rezept (wochenplan A17). Tauschen gibt es nur für lose Rezepte;
- * muss in einer `Row` stehen.
+ * Schloss, Tausch- und Verschiebe-Knopf je Rezept (wochenplan A17/A19). Tauschen gibt es nur für
+ * lose Rezepte; Verschieben immer, denn das Schloss schützt nur vor dem Planer. Muss in einer
+ * `Row` oder `FlowRow` stehen.
  */
 @Composable
-private fun RecipePlanActions(locked: Boolean, onToggleLock: () -> Unit, onSwap: () -> Unit) {
+private fun RecipePlanActions(
+    locked: Boolean,
+    onToggleLock: () -> Unit,
+    onSwap: () -> Unit,
+    onMoveToNextWeek: () -> Unit,
+) {
     IconButton(onClick = onToggleLock) {
         Icon(
             imageVector = if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
@@ -1009,6 +1051,13 @@ private fun RecipePlanActions(locked: Boolean, onToggleLock: () -> Unit, onSwap:
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
+    }
+    IconButton(onClick = onMoveToNextWeek) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = stringResource(R.string.weekplan_move_next_week),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 

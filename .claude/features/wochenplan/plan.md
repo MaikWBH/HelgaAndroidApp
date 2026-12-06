@@ -1,6 +1,6 @@
 # Feature: Wochenplan
 
-> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · Folgewochen-Interview erledigt (11/11) · **Aufgaben:** 2 offen (15 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · Folgewochen-Interview erledigt (11/11) · **Aufgaben:** 0 offen (17 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
 
 Dritter Bottom-Nav-Tab und Bindeglied zwischen Rezepten und Einkaufsliste.
 
@@ -158,7 +158,7 @@ Alle Stellen beziehen sich auf den Stand vor A17; A17 behebt die ersten sieben, 
   (`RecipeDao.observeAll()`). Ohne Feedback und Favoriten — der Normalfall — haben alle Rezepte
   denselben Score, und es gewinnen immer die alphabetisch ersten 40 %. Gefunden beim Prototyp
   zu A17; Fix: vor dem Sortieren mischen.
-- **Folgewoche erscheint in der aktuellen Woche.** `WeekplanViewModel.days` zeigt alle
+- **Folgewoche erscheint in der aktuellen Woche** (behoben mit A18). `WeekplanViewModel.days` zeigt alle
   vorhandenen Tage von Montag bis Montag+13 (A15-Fenster). Hat man einmal in die nächste Woche
   geblättert, legt `ensureWeek()` dort 7 Tage an — zurück in der aktuellen Woche erscheinen
   dann 14 Tageskarten. „Woche auf Einkaufsliste" (`startExportPreview("all")` nimmt alle
@@ -676,7 +676,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Speichern, wenn beide Knöpfe gesperrt sind; „Vorwoche hat keine Rezepte" auch bei lauter
       festen Tagen; ungenutzte Imports in `WeekplanScreen.kt`; `SyncEngine` löscht Dirty-Flags
       nur per Id (alle Tabellen).
-- [ ] **A18** — Folgewoche nicht mehr in der aktuellen Woche anzeigen (siehe „Bugs", Fund vom
+- [x] **A18** — Folgewoche nicht mehr in der aktuellen Woche anzeigen (siehe „Bugs", Fund vom
       2026-12-05): Das 14-Tage-Fenster aus A15 zeigt bereits angelegte Tage der nächsten Woche
       mit an; Export „ganze Woche", `weekBalance` und `weekNutrition` zählen sie mit.
       Entschieden im Folgewochen-Interview (Fragen 21–22, 25–26, 30–31): eine Woche zeigt
@@ -684,11 +684,27 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       angehängt wurden (neue Spalte `WeekplanDayEntity.appendedToWeek` = Montagsdatum, Room
       38, Sync App + Server); angehängte Tage erscheinen auch in der Folgewoche, werden
       mitgeplant und lassen sich am Ende wieder „abhängen" · M · Impact hoch
-- [ ] **A19** — Rezept in die nächste Woche verschieben (Nutzerwunsch 2026-12-06, Fragen
+      **umgesetzt:** Room 37→38 (`WeekplanDayEntity.appendedToWeek`, Sync App + Server:
+      `SyncDto`/`SyncEngine`/`db.py`/`models.py`/`sync.py`, Test `test_sync_weekplan_appended.py`),
+      neue reine Funktionen in `WeekplanWeek.kt` (`weekDays`, `nextDayToAppend`,
+      `lastDetachableDay`), `WeekplanViewModel.days` filtert damit das 14-Tage-Fenster (Export,
+      Wochenbilanz, Nährwerte und Planung sehen nur noch die eigenen Tage), „+ Tag" merkt die
+      Woche, neues „Tag abhängen" (`detachDay`), `planningWindow()` = alle angezeigten Tage;
+      `WeekplanScreen` mit „Tag abhängen" neben „Tag hinzufügen". Verlängerungen von vor dem
+      Update werden nicht erraten.
+- [x] **A19** — Rezept in die nächste Woche verschieben (Nutzerwunsch 2026-12-06, Fragen
       23–24, 27–29): Knopf neben dem Tausch-Knopf; das Rezept wandert an denselben Wochentag
       der nächsten Woche, wird dort festgesetzt, legt sich zu vorhandenen Rezepten dazu, hebt
       „Kein Kochen" am Zieltag auf; Hinweisleiste mit „Rückgängig". Setzt A18 voraus, sonst
       taucht der Zieltag in der aktuellen Woche auf · S · Impact mittel
+      **umgesetzt:** `WeekplanRepository.moveRecipe` (Zieltag anlegen, „Kein Kochen" aufheben,
+      Schloss setzen, hinter vorhandene Rezepte), `WeekplanUndo.reskipDayIds` für „Rückgängig",
+      `WeekplanDao.setAppendedToWeek`, `WeekplanViewModel.moveToNextWeek` +
+      `WeekplanEvent.Moved`, Verschiebe-Knopf in `RecipePlanActions` (Wochenübersicht und
+      aufgeklappter Tag), Hinweisleiste „Auf Dienstag, 15.12. verschoben" mit „Rückgängig".
+      Tests: `WeekplanWeekTest`, `WeekplanRepositoryPlanTest`, `WeekplanViewModelWeekTest`.
+      **Gerätetest steht aus** (Plan A18-A19, Task 5, Step 6; zusätzlich: eingeklappte
+      Tageskarte auf einem 360-dp-Handy mit drei Knöpfen je Rezept).
 
 _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 
