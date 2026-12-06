@@ -1,6 +1,6 @@
 # Feature: Rezepte
 
-> **Status:** Interview erledigt · **Aufgaben:** 2 offen (8 erledigt) · **Stand:** 2026-08-31 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · **Aufgaben:** 2 offen (10 erledigt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
 
 Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
 
@@ -86,7 +86,10 @@ Einkaufsliste. Behoben in [einkaufsliste/plan.md](../einkaufsliste/plan.md) A4 (
 - Suche greift nur auf Name und Beschreibung, nicht auf Zutaten und Tags — der im Interview
   genannte Hauptzugriff („Reis, Nudeln, vegetarisch"). Siehe A5.
 - Bewertung existiert an zwei Orten (Sterne am Rezept, Daumen je Kochtermin) ohne erkennbare
-  Rollenteilung — laut Interview verwirrend. Siehe A6.
+  Rollenteilung — laut Interview verwirrend. Siehe A6, seit 2026-12-06 neu entschieden in A11:
+  Sterne werden von Hand gesetzt, die Daumen entfallen.
+- Über der Rezeptliste steht eine Karte „🍳 Heute kochen: …" (`RecipeListScreen.kt:217-246`,
+  `RecipeListViewModel.todayRecipe`) — laut Sterne-Interview unerwünscht. Siehe A12.
 - Kochansicht zwingt zum Wechsel zwischen Zutaten- und Schritt-Tab. Siehe A7.
 - Portionsskalierung wird nicht gemerkt. Siehe A9.
 
@@ -160,11 +163,53 @@ behandelt statt über `SyncDao` — funktioniert, bricht aber das Muster aus
    **Antwort:** **Merken pro Rezept.** Wenn ein Rezept immer für 2 statt 4 gekocht wird, soll das
    dauerhaft so bleiben. (Keine globale Haushaltsgröße.)
 
+### Sterne-Interview (2026-12-06)
+
+**Ausgangswunsch:** „Das Bewertungs-Feature vereinfachen: jedes Rezept über Sterne manuell
+bewerten können; die aktuellen Bewertungen bleiben stehen." Dazu: die „Heute kochen"-Hinweise
+in der Rezeptauswahl entfernen. Zwei Runden per `AskUserQuestion`; App-Symbol und
+Wochenplan-Tage aus demselben Wunsch stehen in [plattform](../plattform/plan.md) (Frage 18)
+und [wochenplan](../wochenplan/plan.md) (Fragen 32–34).
+
+9. Wo gibst du einem Rezept Sterne?
+
+   **Antwort:** Im **Rezeptdetail** (fünf Sterne zum Antippen unter dem Bild) und **nach dem
+   Kochen** (der Dialog „Wie war's?" zeigt Sterne statt Daumen). Nicht im Wochenplan.
+
+10. Was passiert mit den Daumen (👍/👎) im Wochenplan und beim Kochen?
+
+    **Antwort:** **Entfallen** — es gibt nur noch Sterne, und sie ändern sich nur, wenn du sie
+    selbst setzt. Hebt Frage 3 und A6 auf.
+
+11. Wie nutzt der Wochenplaner die Sterne?
+
+    **Antwort:** **Mehr Sterne bevorzugen**; unbewertete Rezepte zählen wie 3 Sterne. Ersetzt
+    die Bevorzugung über die Daumen-Summe.
+
+12. Wie nimmst du eine Bewertung wieder weg?
+
+    **Antwort:** **Denselben Stern erneut antippen** — das Rezept ist dann wieder unbewertet.
+    Kein eigener Löschen-Knopf.
+
+13. Welche „Heute kochen"-Hinweise fallen weg?
+
+    **Antwort:** **Nur die Karte über der Rezeptliste.** Die tägliche Push-Erinnerung „Heute
+    kochen 🍳" und ihr Schalter in den Einstellungen bleiben.
+
+**Ohne Rückfrage entschieden** (Begründung unter „Entscheidungen"): vorhandene Sterne bleiben
+unverändert, auch wenn sie aus Daumen errechnet wurden; die Tabelle `recipe_feedback` bleibt
+samt Sync bestehen, wird aber nicht mehr beschrieben; im Dialog „Wie war's?" setzt ein Tipp
+immer (kein Zurücksetzen), die bisherigen Sterne sind vorausgefüllt; der Hinweis „Ergibt sich
+aus deiner Bewertung beim Kochen" entfällt; Sterne in Rezeptliste und Rezeptauswahl bleiben
+reine Anzeige.
+
 ## Ziele
 
 - Die Suche findet Rezepte über **Tag und Zutat**, nicht nur über den Namen.
-- Bewertung hat **genau einen Eingabeort** (beim Kochen); die Sterne am Rezept sind abgeleitete
-  Anzeige.
+- ~~Bewertung hat **genau einen Eingabeort** (beim Kochen); die Sterne am Rezept sind abgeleitete
+  Anzeige.~~ *Ersetzt 2026-12-06:* Bewertung sind **nur Sterne, von Hand gesetzt** — im
+  Rezeptdetail und nach dem Kochen; ein zweiter Tipp auf denselben Stern nimmt sie zurück.
+- Die Rezeptliste beginnt direkt mit den Rezepten — keine „Heute kochen"-Karte darüber.
 - Kochen ist **ohne Tab-Wechsel** möglich — Zutaten und aktueller Schritt gleichzeitig sichtbar.
 - Timer überleben Screen- und App-Wechsel, laufen **mehrfach parallel** und melden sich.
 - Eine geänderte Portionszahl **bleibt je Rezept erhalten**.
@@ -227,6 +272,8 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       mehr. Die freie Sterne-Eingabe im Rezeptdetail (`RatingSection`) ist entfernt,
       `RecipeDetailViewModel.setRating()` gelöscht; die Sektion ist jetzt reine Anzeige und
       blendet sich aus, solange kein Feedback vorliegt.
+      **Revidiert 2026-12-06** (Sterne-Interview Fragen 9–12): Sterne werden wieder von Hand
+      gesetzt, die Daumen entfallen — siehe A11.
 - [x] **A7** — Kochansicht: geteilter Landscape-Modus mit Zutaten und aktuellem Schritt
       nebeneinander · M · Impact hoch — **umgesetzt:** neue `CookSplitView` in
       `RecipeCookScreen.kt`, automatisch aktiv sobald `LocalConfiguration.current.orientation ==
@@ -292,6 +339,22 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Fähigkeit (Client müsste die Seite selbst laden), durch den serverseitigen Wild-Mode-Fix
       deckt der Server jetzt bereits den weit überwiegenden Fehlerfall ab; als Folgeaufgabe
       vermerkt statt in dieser Runde mit umgesetzt.
+- [ ] **A11** — Sterne von Hand setzen (Sterne-Interview Fragen 9–12, löst A6 ab): fünf
+      antippbare Sterne im Rezeptdetail unter dem Bild, immer sichtbar (auch unbewertet); erneuter
+      Tipp auf den gesetzten Stern nimmt die Bewertung zurück. Der Dialog „Wie war's?" am Ende der
+      Kochansicht zeigt fünf Sterne plus „Überspringen" statt 👍/👎. Daumen im Wochenplan
+      (`RecipeItemRow`, `WeekplanViewModel.setFeedback`/`feedbackForSelectedDay`) entfallen,
+      `RecipeRepository.recalculateRating` entfällt. Der Wochenplaner rankt nach Sternen
+      (unbewertet = 3) statt nach Daumen-Summe (`PlanScoring.feedbackScores`). Vorhandene
+      `rating`-Werte bleiben, `recipe_feedback` bleibt in Room und Sync, wird aber nicht mehr
+      beschrieben — keine Room-Migration · M · Impact hoch
+- [ ] **A12** — Karte „Heute kochen" über der Rezeptliste entfernen (Sterne-Interview Frage 13):
+      Karte in `RecipeListScreen.kt`, `RecipeListViewModel.todayRecipe`/`TodayRecipe` und den
+      String `recipes_today_cook`. Push-Erinnerung und Widget (`TodayRecipeWidget`, nutzt
+      `WeekplanDao.observeTodayRecipeId`) bleiben · S · Impact mittel
+
+Umsetzungsplan für A11 und A12 (zusammen mit wochenplan A20 und plattform A6):
+[A11-sterne-symbol-tageskarten.md](A11-sterne-symbol-tageskarten.md).
 
 ## Entscheidungen
 
@@ -301,3 +364,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
 | 2026-08-22 | Bewertung wird auf „nur beim Kochen bewerten" vereinheitlicht, Sterne am Rezept werden aus den Kochbewertungen abgeleitet | Interview: doppelte Bewertung war verwirrend; ein Eingabeort, Wert bleibt automatisch aktuell |
 | 2026-08-22 | Portionsskalierung wird je Rezept gemerkt, keine globale Haushaltsgröße | Interview: Skalierung ist rezeptspezifisch, nicht haushaltsweit |
 | 2026-08-22 | Timer bekommen Hintergrundlauf und Benachrichtigung statt nur Screen-Bindung | Interview: beim Kochen laufen mehrere Dinge parallel |
+| 2026-12-06 | Bewertung = nur Sterne, von Hand gesetzt (Rezeptdetail + „Wie war's?" nach dem Kochen); Daumen entfallen, A6 ist abgelöst | Sterne-Interview Fragen 9–10: der Nutzer will jedes Rezept direkt bewerten; zwei Wege (Daumen rechnen Sterne um) waren erneut zu verwickelt |
+| 2026-12-06 | Ein zweiter Tipp auf den gesetzten Stern nimmt die Bewertung zurück; im Dialog „Wie war's?" setzt ein Tipp immer | Frage 12; im Dialog ohne Rückfrage: dort heißt ein Tipp „so war es" — wer die alte Zahl bestätigt, soll sie nicht löschen |
+| 2026-12-06 | Vorhandene Sterne bleiben unverändert; `recipe_feedback` bleibt in Room und Sync, wird aber nicht mehr beschrieben; keine Migration | Ohne Rückfrage: „die aktuellen Bewertungen sollen stehen bleiben"; Tabelle löschen hieße Room-Migration + Server-Änderung für null Nutzen |
+| 2026-12-06 | Nur die „Heute kochen"-Karte über der Rezeptliste fällt weg; Push-Erinnerung und Widget bleiben | Frage 13 |

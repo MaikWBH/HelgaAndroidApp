@@ -1,6 +1,6 @@
 # Feature: Wochenplan
 
-> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · Folgewochen-Interview erledigt (11/11) · **Aufgaben:** 0 offen (17 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · Folgewochen-Interview erledigt (11/11) · Aufklapp-Interview erledigt (3/3) · **Aufgaben:** 1 offen (17 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
 
 Dritter Bottom-Nav-Tab und Bindeglied zwischen Rezepten und Einkaufsliste.
 
@@ -407,6 +407,36 @@ App + Server); „Abhängen" gibt es nur am letzten angehängten Tag; Verlänger
 Update kennt die App nicht — solche Tage erscheinen danach nur noch in ihrer eigenen Woche;
 bei 10/14 Tagen überlappen die Wochen wie bisher.
 
+### Interview Tage aufklappen (2026-12-06)
+
+**Ausgangswunsch:** „Innerhalb des Wochenplanes möchte ich die einzelnen Tage auf und zu
+klappen können." Heute ist immer genau ein Tag „ausgewählt" und zum Bearbeiten offen
+(`WeekplanViewModel._selectedDayId`); er lässt sich nicht wieder schließen, alle anderen Tage
+zeigen ihre Rezepte mit Bild und drei Knöpfen. Teil derselben Runde wie das
+[Sterne-Interview der Rezepte](../rezepte/plan.md) (Fragen 9–13): Die Daumen im aufgeklappten
+Tag entfallen, der Planer rankt nach Sternen — umgesetzt unter rezepte A11.
+
+32. Was zeigt ein zugeklappter Tag?
+
+    **Antwort:** **Kopfzeile + Rezeptnamen** — Tag, Datum, Marken und darunter die
+    Rezeptnamen in einer Zeile, ohne Bild und ohne Knöpfe. Aufgeklappt ist der Tag komplett
+    bearbeitbar wie heute der ausgewählte.
+
+33. Wie viele Tage dürfen gleichzeitig offen sein?
+
+    **Antwort:** **Beliebig viele**; ein Tipp auf die Kopfzeile klappt den Tag auf oder zu.
+
+34. Welche Tage sind offen, wenn der Wochenplan geöffnet oder die Woche gewechselt wird?
+
+    **Antwort:** **Alle zu.** Solange die App läuft, bleiben geöffnete Tage offen, auch nach
+    dem Wechsel in einen anderen Reiter.
+
+**Ohne Rückfrage entschieden** (Begründung unter „Entscheidungen"): Nur die Kopfzeile schaltet
+um, ein Pfeil zeigt den Zustand; Extras und Notiz erscheinen nur im offenen Tag; ein leerer
+zugeklappter Tag zeigt „Noch nichts geplant"; Schloss-, Tausch- und Verschiebe-Knopf gibt es
+nur noch im offenen Tag (die eingeklappte Vorschau mit Knöpfen aus A19 entfällt); Wochenwechsel
+klappt alles zu, ein abgehängter oder gelöschter Tag verliert seinen Offen-Zustand.
+
 ## Ziele
 
 - „KI-Wochenplan"-Framing entfernt (Doku + totes String), Feature bleibt lokal wie es ist.
@@ -426,6 +456,8 @@ bei 10/14 Tagen überlappen die Wochen wie bisher.
   Export, Wochenbilanz und Planung zählen nichts aus der Folgewoche mit.
 - Ein Rezept wandert mit einem Tipp an denselben Wochentag der nächsten Woche, festgesetzt
   und mit „Rückgängig".
+- Die Woche ist auf einen Blick lesbar: zugeklappte Tage zeigen nur Kopfzeile und
+  Rezeptnamen, jeder Tag klappt einzeln auf und zu, mehrere gleichzeitig.
 - Jedes eingeplante Rezept lässt sich per Knopf festsetzen oder gegen eine passende
   Alternative tauschen — ohne Vorschlagsfenster und ohne Tag aufzuklappen.
 - Die Mischung ist nachvollziehbar gesund: Kaloriengrenze pro Portion, Fleisch- und
@@ -713,6 +745,16 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       nur per Id); Nährwerte zählen nach wechselndem Zeitraum evtl. nicht gezeigte Tage; „Rückgängig"
       markiert einen Tag wieder als „Kein Kochen", auch wenn dort inzwischen ein Rezept liegt;
       „Tag hinzufügen" bricht bei zwei Knöpfen auf 360 dp um.
+- [ ] **A20** — Tage einzeln auf- und zuklappen (Aufklapp-Interview Fragen 32–34): statt eines
+      ausgewählten Tages eine Menge offener Tage im ViewModel (`expandedDayIds`, `toggleDay`),
+      Start und Wochenwechsel = alle zu. Zugeklappt: Kopfzeile + Rezeptnamen in einer Zeile,
+      leer „Noch nichts geplant"; aufgeklappt: wie heute der ausgewählte Tag, aber aus den
+      Wochen-Listen (`weekRecipes`/`weekExtras`) statt `weekplanRecipes`/`weekplanExtras`.
+      `DayPreviewRecipeRow` entfällt; Schloss/Tausch/Verschieben nur noch im offenen Tag.
+      Die Daumen im offenen Tag entfallen mit rezepte A11 · M · Impact hoch
+
+Umsetzungsplan (gemeinsam mit rezepte A11/A12 und plattform A6):
+[../rezepte/A11-sterne-symbol-tageskarten.md](../rezepte/A11-sterne-symbol-tageskarten.md).
 
 _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 
@@ -740,4 +782,7 @@ _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 | 2026-12-06 | Verlängerungen von vor dem Update werden nicht erraten | Ohne Rückfrage: ein angehängter Tag und ein Tag der Folgewoche sehen in der Datenbank gleich aus; betroffen sind höchstens laufende Wochen, ein Tipp auf „+ Tag" stellt es wieder her |
 | 2026-12-06 | Verschieben = +7 Tage, festgesetzt, dazulegen, „Kein Kochen" aufheben, Mahlzeit bleibt, „Rückgängig" | Nutzerentscheidung Fragen 23–24, 27–29; Mahlzeit und „Rückgängig" ohne Rückfrage nach dem Muster aus A17 |
 | 2026-12-06 | Umsetzungsplan A18 + A19 in fünf Tasks; welche Tage zur Woche gehören, entscheiden reine Funktionen (`WeekplanWeek.kt`), Verschieben ändert nur den Tag des Eintrags | Plan: [A18-A19-folgewoche-verschieben.md](A18-A19-folgewoche-verschieben.md); ein Filter an `days` repariert Export, Bilanz, Nährwerte und Planung auf einmal |
+| 2026-12-06 | Tage klappen einzeln auf und zu, beliebig viele offen, Start und Wochenwechsel = alle zu; zugeklappt nur Kopfzeile + Rezeptnamen | Aufklapp-Interview Fragen 32–34 |
+| 2026-12-06 | Nur die Kopfzeile schaltet (Pfeil als Zustandsanzeige), nicht die ganze Karte; Schloss/Tausch/Verschieben nur im offenen Tag; leerer Tag „Noch nichts geplant" | Ohne Rückfrage: im offenen Tag liegen Textfelder und Chips — ein Fehltipp daneben soll den Tag nicht schließen; die Knöpfe passen nicht in eine Namenszeile, und ein Tipp öffnet den Tag |
+| 2026-12-06 | Daumen im offenen Tag entfallen, der Planer rankt nach Sternen (unbewertet = 3) | Sterne-Interview Fragen 10–11, umgesetzt unter [rezepte](../rezepte/plan.md) A11 |
 | 2026-12-05 | Umsetzungsplan A17 in sieben Tasks, Planer als reine Funktionen mit festem Zufall testbar; vorab in einem Wegwerf-Prototyp vollständig gebaut und geprüft | Plan: [A17-wochenplan-vereinfachen.md](A17-wochenplan-vereinfachen.md); der Prototyp deckte den Alphabet-Vorzug auf |

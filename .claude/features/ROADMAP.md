@@ -179,6 +179,19 @@ empirisch gegen den alten Code verifiziert (schlagen dort nachweislich fehl).
 
 ---
 
+## ⭐ Nachtrag 2026-12-06 — Sterne, App-Symbol, Wochenplan-Tage
+
+Ein Wunsch, ein Interview, ein Plan: [rezepte/A11-sterne-symbol-tageskarten.md](rezepte/A11-sterne-symbol-tageskarten.md).
+
+| Punkt | Inhalt |
+|-------|--------|
+| ⬜ **rezepte A11** | Sterne von Hand setzen (Rezeptdetail + „Wie war's?" nach dem Kochen), zweiter Tipp nimmt zurück; Daumen entfallen, Planer rankt nach Sternen. Löst rezepte A6 ab |
+| ⬜ **rezepte A12** | Karte „Heute kochen" über der Rezeptliste entfernen (Push-Erinnerung bleibt) |
+| ⬜ **wochenplan A20** | Tage einzeln auf- und zuklappen, zugeklappt nur Kopfzeile + Rezeptnamen, Start = alle zu |
+| ⬜ **plattform A6** | Neues App-Symbol „Kochtopf mit Dampf" für Handy und Uhr, mit einfarbiger Ebene |
+
+---
+
 ## ⌚ Nachtrag 2026-12-05 — Wear-Einkaufsliste
 
 | Punkt | Inhalt |

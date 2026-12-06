@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · **Aufgaben:** 0 offen (5 erledigt) · **Stand:** 2026-12-05 · **Priorität:** ⭐
+> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · **Aufgaben:** 1 offen (5 erledigt) · **Stand:** 2026-12-06 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -36,6 +36,9 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 - **Diagnose im Debug-Build:** StrictMode und LeakCanary.
 - **CI:** Lint, Unit-Tests und APK-Bau pro Push; die Debug-APK wird als Artefakt hochgeladen.
 - **Datenschutz:** Die Room-Datenbank ist vom Android-Auto-Backup ausgenommen.
+- **App-Symbol:** Adaptives Symbol aus zwei Vektoren — grüner Hintergrund (`#2E7D32`) und weiße,
+  kantige Kochmütze (`ic_launcher_foreground.xml`, drei Rechteck-Pfade), Handy und Uhr identisch.
+  Keine einfarbige Ebene: Android 13+ kann es nicht als Themen-Symbol einfärben.
 
 ## Bekannte Lücken
 
@@ -157,6 +160,18 @@ löschen sowie alle Gänge auf-/zuklappen, mit der Lünette scrollen.
 17. **Weitere Uhr-Funktionen (Kachel, Hinzufügen per Sprache)?**
     Antwort: Nein — erst die Liste.
 
+### Frage App-Symbol (2026-12-06)
+
+Teil des Wunsches „ein hübsches und zur App passendes App-Symbol einbauen" (gleiche Runde wie
+das [Sterne-Interview](../rezepte/plan.md), Fragen 9–13). Vier eigene Entwürfe — Kochtopf mit
+Dampf, Schüssel mit Kräuterzweig, neu gezeichnete Kochmütze, „H" aus Gabel und Löffel — als
+Bildübersicht in drei Launcher-Formen, einfarbig und auf dem Startbildschirm gezeigt.
+
+18. **Welches App-Symbol bekommt Helga?**
+    Antwort: **A · Kochtopf mit Dampf** — weißer Topf mit orangem Streifen (`#FF8F00`) und drei
+    Dampffäden auf grünem Verlauf (`#43A047` → `#1B5E20`). Die Uhren-App bekommt dasselbe
+    Symbol.
+
 ## Ziele
 
 - Bons, Statistik und Märkte aus der Hauptnavigation heraus erreichbar machen — für Bons und
@@ -262,6 +277,14 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Emulator, Data-Layer-Austausch, Lünette und Ongoing Activity sind daher nur kompiliert,
       nicht gelaufen.
 
+- [ ] **A6** — App-Symbol „Kochtopf mit Dampf" (Frage 18) für Handy und Uhr: neuer
+      Hintergrund-Vektor mit Verlauf, neuer Vordergrund-Vektor innerhalb der 66-dp-Schutzzone,
+      neue einfarbige Ebene (`<monochrome>`) für Themen-Symbole ab Android 13; `ic_launcher.xml`
+      und `ic_launcher_round.xml` in `app/` und `wear/` · S · Impact mittel
+
+Umsetzungsplan (gemeinsam mit rezepte A11/A12 und wochenplan A20):
+[../rezepte/A11-sterne-symbol-tageskarten.md](../rezepte/A11-sterne-symbol-tageskarten.md).
+
 _Weitere Aufgaben nach dem Interview. Widget-Nutzung bewusst nicht als Aufgabe aufgenommen —
 bestätigt kaum genutzt, aber kein Änderungswunsch geäußert, nur eine Beobachtung._
 
@@ -280,3 +303,4 @@ bestätigt kaum genutzt, aber kein Änderungswunsch geäußert, nur eine Beobach
 | 2026-12-05 | Gemeinsames Modul `:wear-protocol` | Pfade und JSON-Format nur an einer Stelle — vorher doppelt gepflegt und ohne Tests |
 | 2026-12-05 | wear-compose 1.2.0 → 1.4.1 (nicht 1.7) | 1.4 bringt Lünetten-Scrollen in `ScalingLazyColumn` mit und passt zum vorhandenen Compose-BOM (1.7.x); 1.5+ würde ein BOM-Upgrade für die ganze App erzwingen |
 | 2026-12-05 | Weiterhin Sideload statt Play Store | Passt zum CI-Artefakt-Installationsweg; CI liefert ab A5 beide APKs, Anleitung in `doku/wear-installation.md` |
+| 2026-12-06 | App-Symbol „Kochtopf mit Dampf" mit einfarbiger Ebene, Handy und Uhr gleich; nur Vektoren, keine PNG-Mipmaps | Frage 18; `minSdk 26` in beiden Modulen — adaptive Symbole gibt es ab API 26, PNG-Fallbacks würden nie benutzt |
