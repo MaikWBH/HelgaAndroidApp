@@ -8,8 +8,10 @@ import com.helga.android.data.local.entity.WeekplanDayMarkerEntity
 import com.helga.android.data.local.entity.WeekplanExtraEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.model.DayNutrition
+import com.helga.android.data.model.PlanChange
 import com.helga.android.data.model.WeekplanExportItem
 import com.helga.android.data.model.WeekplanNutrition
+import com.helga.android.data.model.WeekplanUndo
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 import javax.inject.Inject
@@ -66,6 +68,60 @@ class WeekplanRepository @Inject constructor(
 
     suspend fun removeRecipe(entry: WeekplanRecipeEntity) {
         weekplanDao.softDeleteWeekplanRecipe(entry.id, System.currentTimeMillis())
+    }
+
+    suspend fun recipesForDays(dayIds: List<String>): List<WeekplanRecipeEntity> =
+        if (dayIds.isEmpty()) emptyList() else weekplanDao.recipesForDays(dayIds)
+
+    /** Rezept festsetzen oder lösen (wochenplan A17). */
+    suspend fun setRecipeLocked(entry: WeekplanRecipeEntity, locked: Boolean) {
+        weekplanDao.setRecipeLocked(entry.id, if (locked) 1 else 0, System.currentTimeMillis())
+    }
+
+    /**
+     * Wendet [change] in einem Rutsch an (wochenplan A17): Entfernungen soft-löschen, Neues je Tag
+     * hinter die verbleibenden Einträge hängen. Liefert, was „Rückgängig" braucht.
+     */
+    suspend fun applyPlanChange(change: PlanChange): WeekplanUndo {
+        val ts = System.currentTimeMillis()
+        change.removals.forEach { weekplanDao.softDeleteWeekplanRecipe(it.id, ts) }
+        val nextPosition = mutableMapOf<String, Int>()
+        val added = change.additions.map { addition ->
+            val position = nextPosition[addition.dayId]
+                ?: ((weekplanDao.maxRecipePosition(addition.dayId) ?: -1) + 1)
+            nextPosition[addition.dayId] = position + 1
+            WeekplanRecipeEntity(
+                id = UUID.randomUUID().toString(),
+                weekplanDayId = addition.dayId,
+                recipeId = addition.recipeId,
+                position = position,
+                mealSlot = addition.mealSlot,
+                updatedAt = ts,
+                dirty = 1,
+            )
+        }
+        if (added.isNotEmpty()) weekplanDao.upsertWeekplanRecipes(added)
+        return WeekplanUndo(restore = change.removals, removeIds = added.map { it.id })
+    }
+
+    /** Tauscht nur das Rezept eines Eintrags; Position, Mahlzeiten-Tag und Schloss bleiben. */
+    suspend fun replaceRecipe(entry: WeekplanRecipeEntity, newRecipeId: String): WeekplanUndo {
+        weekplanDao.upsertWeekplanRecipe(
+            entry.copy(recipeId = newRecipeId, updatedAt = System.currentTimeMillis(), dirty = 1)
+        )
+        return WeekplanUndo(restore = listOf(entry))
+    }
+
+    /**
+     * Nimmt [applyPlanChange]/[replaceRecipe] zurück — mit frischem Zeitstempel, damit der alte
+     * Stand per LWW auch auf dem Server gewinnt.
+     */
+    suspend fun undo(undo: WeekplanUndo) {
+        val ts = System.currentTimeMillis()
+        undo.removeIds.forEach { weekplanDao.softDeleteWeekplanRecipe(it, ts) }
+        if (undo.restore.isNotEmpty()) {
+            weekplanDao.upsertWeekplanRecipes(undo.restore.map { it.copy(deleted = 0, updatedAt = ts, dirty = 1) })
+        }
     }
 
     /** Mahlzeiten-Tag je Eintrag setzen/löschen (wochenplan A14) — leerer String = kein Slot. */

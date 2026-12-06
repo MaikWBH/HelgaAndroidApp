@@ -54,6 +54,9 @@ interface WeekplanDao {
     @Query("SELECT * FROM weekplan_recipes WHERE weekplanDayId = :dayId AND deleted = 0 ORDER BY position ASC")
     suspend fun recipesForDay(dayId: String): List<WeekplanRecipeEntity>
 
+    @Query("SELECT * FROM weekplan_recipes WHERE weekplanDayId IN (:dayIds) AND deleted = 0 ORDER BY position ASC")
+    suspend fun recipesForDays(dayIds: List<String>): List<WeekplanRecipeEntity>
+
     @Query("SELECT r.name FROM recipes r WHERE r.id = :recipeId AND r.deleted = 0 LIMIT 1")
     suspend fun recipeName(recipeId: String): String?
 
@@ -107,6 +110,9 @@ interface WeekplanDao {
 
     @Query("UPDATE weekplan_days SET isLocked = :locked, updatedAt = :ts, dirty = 1 WHERE id = :id")
     suspend fun setLocked(id: String, locked: Int, ts: Long)
+
+    @Query("UPDATE weekplan_recipes SET isLocked = :locked, updatedAt = :ts, dirty = 1 WHERE id = :id")
+    suspend fun setRecipeLocked(id: String, locked: Int, ts: Long)
 
     // ── Tagesmarker (wochenplan A11) ─────────────────────────────────────────
 
