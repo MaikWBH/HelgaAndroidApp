@@ -1002,22 +1002,25 @@ private fun DayPreviewRecipeRow(
                 }
             }
         }
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (mealSlot.isNotBlank()) {
-            MealSlotBadge(mealSlot = mealSlot, onMealSlotChange = null)
+        // Marke unter dem Namen statt daneben: bei 360 dp bleiben neben drei 48-dp-Knöpfen sonst
+        // rund 30 dp für den Namen (Review A18/A19)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (mealSlot.isNotBlank()) {
+                MealSlotBadge(mealSlot = mealSlot, onMealSlotChange = null)
+            }
         }
         RecipePlanActions(
-                    locked = locked,
-                    onToggleLock = onToggleLock,
-                    onSwap = onSwap,
-                    onMoveToNextWeek = onMoveToNextWeek,
-                )
+            locked = locked,
+            onToggleLock = onToggleLock,
+            onSwap = onSwap,
+            onMoveToNextWeek = onMoveToNextWeek,
+        )
     }
 }
 

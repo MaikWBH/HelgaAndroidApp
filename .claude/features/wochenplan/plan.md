@@ -703,8 +703,16 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       `WeekplanEvent.Moved`, Verschiebe-Knopf in `RecipePlanActions` (Wochenübersicht und
       aufgeklappter Tag), Hinweisleiste „Auf Dienstag, 15.12. verschoben" mit „Rückgängig".
       Tests: `WeekplanWeekTest`, `WeekplanRepositoryPlanTest`, `WeekplanViewModelWeekTest`.
+      Abschluss-Review (2026-12-06): In der eingeklappten Tageskarte steht die Mahlzeit-Marke
+      jetzt unter dem Rezeptnamen, sonst blieben bei 360 dp rund 30 dp für den Namen.
       **Gerätetest steht aus** (Plan A18-A19, Task 5, Step 6; zusätzlich: eingeklappte
-      Tageskarte auf einem 360-dp-Handy mit drei Knöpfen je Rezept).
+      Tageskarte auf einem 360-dp-Handy mit drei Knöpfen je Rezept). Server vor dem App-Update
+      ausrollen, danach alle Handys zeitnah aktualisieren.
+      Offen aus dem Review (klein): alte App-Versionen setzen `appended_to_week` beim Sync auf
+      leer zurück; „Rückgängig" während eines laufenden Syncs kann ungesendet bleiben (Dirty-Flag
+      nur per Id); Nährwerte zählen nach wechselndem Zeitraum evtl. nicht gezeigte Tage; „Rückgängig"
+      markiert einen Tag wieder als „Kein Kochen", auch wenn dort inzwischen ein Rezept liegt;
+      „Tag hinzufügen" bricht bei zwei Knöpfen auf 360 dp um.
 
 _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 
