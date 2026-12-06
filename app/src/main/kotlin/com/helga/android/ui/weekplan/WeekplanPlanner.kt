@@ -2,8 +2,11 @@ package com.helga.android.ui.weekplan
 
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.local.entity.WeekplanConstraintsEntity
+import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.model.NUTRITION_BASELINE_PORTIONS
+import com.helga.android.data.model.NewWeekplanEntry
+import com.helga.android.data.model.PlanChange
 import com.squareup.moshi.Moshi
 import java.time.LocalDate
 
@@ -112,4 +115,82 @@ fun filterCandidateRecipes(
         recipe.seasonFit.isBlank() || recipe.seasonFit.lowercase().let { it == "ganzjährig" || it == season }
     }
     return seasonFiltered.ifEmpty { kcalFilteredSafe }
+}
+
+enum class PlanMode { FILL_EMPTY, REPLAN }
+
+/**
+ * Was ein Plan-Lauf anfasst: [removals] (nur [PlanMode.REPLAN]: alle losen Einträge),
+ * [daysToFill] (Tage ohne verbleibendes Rezept) und [kept] (bleibt stehen, zählt zur Balance).
+ * „Kein Kochen"-Tage werden nie angefasst.
+ */
+data class PlanTargets(
+    val removals: List<WeekplanRecipeEntity>,
+    val daysToFill: List<WeekplanDayEntity>,
+    val kept: List<WeekplanRecipeEntity>,
+)
+
+fun planTargets(
+    days: List<WeekplanDayEntity>,
+    recipesByDay: Map<String, List<WeekplanRecipeEntity>>,
+    mode: PlanMode,
+): PlanTargets {
+    val removals = mutableListOf<WeekplanRecipeEntity>()
+    val daysToFill = mutableListOf<WeekplanDayEntity>()
+    val kept = mutableListOf<WeekplanRecipeEntity>()
+    days.filter { it.isSkipped == 0 }.forEach { day ->
+        val entries = recipesByDay[day.id].orEmpty()
+        when (mode) {
+            PlanMode.FILL_EMPTY -> {
+                kept += entries
+                if (entries.isEmpty()) daysToFill += day
+            }
+            PlanMode.REPLAN -> {
+                val (locked, loose) = entries.partition { it.isLocked == 1 }
+                kept += locked
+                removals += loose
+                if (locked.isEmpty()) daysToFill += day
+            }
+        }
+    }
+    return PlanTargets(removals, daysToFill, kept)
+}
+
+/** Zahlen für das Erstellen-Sheet. */
+data class PlanPreview(val freeDays: Int = 0, val replanDays: Int = 0, val lockedRecipes: Int = 0)
+
+fun planPreview(days: List<WeekplanDayEntity>, recipesByDay: Map<String, List<WeekplanRecipeEntity>>): PlanPreview {
+    val replan = planTargets(days, recipesByDay, PlanMode.REPLAN)
+    return PlanPreview(
+        freeDays = planTargets(days, recipesByDay, PlanMode.FILL_EMPTY).daysToFill.size,
+        replanDays = replan.daysToFill.size,
+        lockedRecipes = replan.kept.size,
+    )
+}
+
+/**
+ * „Letzte Woche übernehmen": Die Rezepte vom selben Datum minus 7 Tage (alle Einträge, mit
+ * Mahlzeiten-Tag, ohne Schloss) ersetzen die Einträge des Tages. Tage mit festem Rezept,
+ * „Kein Kochen"-Tage und Tage ohne Vorwochen-Rezept bleiben unverändert.
+ */
+fun previousWeekChange(
+    window: List<WeekplanDayEntity>,
+    recipesByDay: Map<String, List<WeekplanRecipeEntity>>,
+    previousDays: List<WeekplanDayEntity>,
+    previousRecipesByDay: Map<String, List<WeekplanRecipeEntity>>,
+): PlanChange {
+    val previousByDate = previousDays.associateBy { it.planDate }
+    val removals = mutableListOf<WeekplanRecipeEntity>()
+    val additions = mutableListOf<NewWeekplanEntry>()
+    window.filter { it.isSkipped == 0 }.forEach { day ->
+        val entries = recipesByDay[day.id].orEmpty()
+        if (entries.any { it.isLocked == 1 }) return@forEach
+        val previousDate = runCatching { LocalDate.parse(day.planDate).minusDays(7).toString() }
+            .getOrNull() ?: return@forEach
+        val source = previousByDate[previousDate]?.let { previousRecipesByDay[it.id] }.orEmpty()
+        if (source.isEmpty()) return@forEach
+        removals += entries
+        additions += source.map { NewWeekplanEntry(dayId = day.id, recipeId = it.recipeId, mealSlot = it.mealSlot) }
+    }
+    return PlanChange(removals = removals, additions = additions)
 }
