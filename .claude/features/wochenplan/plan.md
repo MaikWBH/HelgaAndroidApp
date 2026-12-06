@@ -594,8 +594,20 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       `WeekplanAssignmentDto`, alte Texte. Tests: `WeekplanFiltersTest` (16),
       `WeekplanPlannerTest` (21), `WeekplanRepositoryPlanTest` (5), `SyncEngineTest`,
       `server/tests/test_sync_weekplan_lock.py` (2); 159 App-Tests grün, Lint ohne
-      Wochenplan-Befund. Gerätetest (Plan Task 7, Step 7) steht aus. Den Server vor dem
-      App-Update ausrollen (`cd server && make deploy`).
+      Wochenplan-Befund. Abschluss-Review (2026-12-06): Hinweisleiste über die
+      Navigationsleiste gehoben (sonst war „Rückgängig" verdeckt), Knopfzeile im aufgeklappten
+      Tag bricht auf schmalen Handys um, Fleisch/Fisch/Veggie-Zeile folgt Planen, Tauschen und
+      „Rückgängig" (Tests `BottomNavigationOverlapTest`, `WeekplanViewModelBalanceTest`; 161
+      App-Tests grün). Gerätetest (Plan Task 7, Step 7, auch auf einem 360-dp-Handy) steht aus.
+      Den Server vor dem App-Update ausrollen (`cd server && make deploy`), danach alle Handys
+      zeitnah aktualisieren — eine alte App-Version kennt das Schloss pro Rezept nicht.
+      Offen aus dem Review (klein): Tauschen schreibt den alten Zeilenstand zurück (paralleles
+      Schloss geht verloren); kein Schutz gegen Doppeltippen, Plan/Rückgängig nicht in einer
+      Transaktion; Verlaufseinträge zurückgenommener Pläne bleiben (gekocht doppelt gezählt);
+      nur die erste Planer-Warnung wird gezeigt, Warntexte fest im Code; Regeln im Sheet ohne
+      Speichern, wenn beide Knöpfe gesperrt sind; „Vorwoche hat keine Rezepte" auch bei lauter
+      festen Tagen; ungenutzte Imports in `WeekplanScreen.kt`; `SyncEngine` löscht Dirty-Flags
+      nur per Id (alle Tabellen).
 - [ ] **A18** — Folgewoche nicht mehr in der aktuellen Woche anzeigen (siehe „Bugs", Fund vom
       2026-12-05): Das 14-Tage-Fenster aus A15 zeigt bereits angelegte Tage der nächsten Woche
       mit an; Export „ganze Woche", `weekBalance` und `weekNutrition` zählen sie mit. Braucht

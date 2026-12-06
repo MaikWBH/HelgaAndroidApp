@@ -286,7 +286,8 @@ fun WeekplanScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // Über der Navigationsleiste halten, sonst liegt „Rückgängig" dahinter (Review A17)
+        snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.padding(bottom = bottomPadding)) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
@@ -824,6 +825,7 @@ private fun MealSlotBadge(mealSlot: String, onMealSlotChange: ((String) -> Unit)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecipeItemRow(
     name: String,
@@ -885,7 +887,9 @@ private fun RecipeItemRow(
                 style = MaterialTheme.typography.bodyMedium,
             )
             MealSlotBadge(mealSlot = mealSlot, onMealSlotChange = onMealSlotChange)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Vier 48-dp-Knöpfe passen auf schmalen Handys (360 dp) nicht in eine Zeile:
+            // umbrechen statt den Tausch-Knopf zu quetschen (Review A17)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(
                     onClick = onThumbUp,
                 ) {

@@ -196,8 +196,8 @@ class WeekplanViewModel @Inject constructor(
         .map { list -> list.associateBy { it.id } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    val weekBalance: StateFlow<WeekBalance> = combine(days, allRecipes) { dayList, recipesMap ->
-        val recipesByDay = dayList.associate { it.id to weekplanDao.recipesForDay(it.id) }
+    /** Folgt jeder Änderung an den Rezepten der Woche — Planen, Tauschen, „Rückgängig" (Review A17). */
+    val weekBalance: StateFlow<WeekBalance> = combine(weekRecipes, allRecipes) { recipesByDay, recipesMap ->
         computeWeekBalance(recipesByDay, recipesMap)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekBalance())
 
