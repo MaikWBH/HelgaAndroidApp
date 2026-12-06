@@ -11,8 +11,11 @@ import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanDayMarkerEntity
 import com.helga.android.data.local.entity.WeekplanExtraEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
+import com.helga.android.data.model.NewWeekplanEntry
+import com.helga.android.data.model.PlanChange
 import com.helga.android.data.model.WeekplanExportItem
 import com.helga.android.data.model.WeekplanNutrition
+import com.helga.android.data.model.WeekplanUndo
 import com.helga.android.data.local.dao.RecipeDao
 import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.local.dao.RecipeFeedbackDao
@@ -29,8 +32,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -61,6 +66,20 @@ data class ExportPreviewState(
     val listId: String,
     val deselected: Set<String> = emptySet(),
 )
+
+/** Einmalige Rückmeldungen an die Wochenansicht (Hinweisleiste, wochenplan A17). */
+sealed interface WeekplanEvent {
+    /** Für „Rückgängig" in der Hinweisleiste; `null` = nichts zurückzunehmen. */
+    val undo: WeekplanUndo? get() = null
+
+    /** Plan erstellt oder Vorwoche übernommen: [count] Rezepte neu eingeplant. */
+    data class Planned(val count: Int, val warning: String?, override val undo: WeekplanUndo) : WeekplanEvent
+    data class Swapped(val recipeName: String, override val undo: WeekplanUndo) : WeekplanEvent
+    data object NothingToPlan : WeekplanEvent
+    data object NoRecipes : WeekplanEvent
+    data object NoAlternative : WeekplanEvent
+    data object NoPreviousWeek : WeekplanEvent
+}
 
 sealed interface WeekplanGenerateStatus {
     data object Idle : WeekplanGenerateStatus
@@ -198,6 +217,12 @@ class WeekplanViewModel @Inject constructor(
         else repository.getWeekplanNutrition(dayList.first().planDate, dayList.last().planDate)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val _events = MutableSharedFlow<WeekplanEvent>(extraBufferCapacity = 1)
+    val events: SharedFlow<WeekplanEvent> = _events.asSharedFlow()
+
+    /** Schon gezeigte Alternativen je Eintrag, damit wiederholtes Tauschen nicht zurückspringt. */
+    private val swapHistory = SwapHistory()
+
     private val _exportEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val exportEvent = _exportEvent
 
@@ -222,6 +247,11 @@ class WeekplanViewModel @Inject constructor(
     val constraints: StateFlow<WeekplanConstraintsEntity> = weekplanConstraintsDao.observe()
         .map { it ?: WeekplanConstraintsEntity() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekplanConstraintsEntity())
+
+    /** Zahlen für das Erstellen-Sheet: freie Tage, neu zu belegende Tage, feste Rezepte. */
+    val planPreview: StateFlow<PlanPreview> = combine(days, weekRecipes, preferences.weekplanDays) { dayList, recipesByDay, planDays ->
+        planPreview(dayList.take(planDays), recipesByDay)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanPreview())
 
     private val _generateStatus = MutableStateFlow<WeekplanGenerateStatus>(WeekplanGenerateStatus.Idle)
     val generateStatus: StateFlow<WeekplanGenerateStatus> = _generateStatus
@@ -537,6 +567,130 @@ class WeekplanViewModel @Inject constructor(
             recipeDao.allActiveIngredients().groupBy({ it.recipeId }, { it.food })
         }
         return filterCandidateRecipes(candidates, constraints, ingredientsByRecipe, warnings)
+    }
+
+    /** Der eingestellte Planungszeitraum (7/10/14 Tage) ab Montag der angezeigten Woche. */
+    private suspend fun planningWindow(): List<WeekplanDayEntity> =
+        days.value.take(preferences.weekplanDays.first())
+
+    /** Aktive Rezepte ohne kürzlich gekochte (Wiederholungssperre), durch die gemeinsamen Filter. */
+    private suspend fun candidatePool(
+        c: WeekplanConstraintsEntity,
+        warnings: MutableList<String>? = null,
+    ): List<RecipeEntity> {
+        val active = allRecipes.value.values.filter { it.deleted == 0 }
+        val since = LocalDate.now().minusDays(c.maxRepeatDays.toLong())
+            .format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val recent = recipeHistoryDao.getRecentRecipeIds(since).toSet()
+        val fresh = active.filter { it.id !in recent }.ifEmpty { active }
+        return applyRecipeFilters(fresh, c, warnings)
+    }
+
+    private suspend fun planScoring(c: WeekplanConstraintsEntity): PlanScoring = PlanScoring(
+        feedbackScores = recipeFeedbackDao.getAll()
+            .groupBy { it.recipeId }
+            .mapValues { (_, entries) -> entries.sumOf { it.liked } },
+        organicIds = if (c.preferOrganic == 1) recipeDao.recipeIdsWithOrganicTag().toSet() else emptySet(),
+    )
+
+    private suspend fun storeConstraints(updated: WeekplanConstraintsEntity) {
+        weekplanConstraintsDao.upsert(
+            updated.copy(id = "global", updatedAt = System.currentTimeMillis(), dirty = 1)
+        )
+    }
+
+    /**
+     * Plan erstellen (wochenplan A17). [rules] kommen aus dem Erstellen-Sheet und werden
+     * gespeichert, falls sie geändert wurden. Das Ergebnis landet direkt in der Woche; die
+     * Hinweisleiste bietet „Rückgängig".
+     */
+    fun createPlan(mode: PlanMode, rules: WeekplanConstraintsEntity) {
+        viewModelScope.launch {
+            val rulesChanged = rules != constraints.value
+            if (rulesChanged) storeConstraints(rules)
+            val window = planningWindow()
+            val recipesByDay = repository.recipesForDays(window.map { it.id }).groupBy { it.weekplanDayId }
+            val targets = planTargets(window, recipesByDay, mode)
+            if (targets.daysToFill.isEmpty()) {
+                if (rulesChanged) syncScheduler.triggerOneShot()
+                _events.emit(WeekplanEvent.NothingToPlan)
+                return@launch
+            }
+            val warnings = mutableListOf<String>()
+            val pool = candidatePool(rules, warnings)
+            if (pool.isEmpty()) {
+                if (rulesChanged) syncScheduler.triggerOneShot()
+                _events.emit(WeekplanEvent.NoRecipes)
+                return@launch
+            }
+            val recipesMap = allRecipes.value
+            val additions = planWeek(
+                daysToFill = targets.daysToFill,
+                pool = pool,
+                kept = targets.kept.mapNotNull { recipesMap[it.recipeId] },
+                rules = rules.toPlanRules(),
+                scoring = planScoring(rules),
+            )
+            val undo = repository.applyPlanChange(PlanChange(removals = targets.removals, additions = additions))
+            recordHistory(additions, window)
+            syncScheduler.triggerOneShot()
+            _events.emit(WeekplanEvent.Planned(additions.size, warnings.firstOrNull(), undo))
+        }
+    }
+
+    /**
+     * Tausch-Knopf (wochenplan A17): ersetzt nur dieses Rezept, gleiche Art bevorzugt. Wiederholtes
+     * Tippen bringt jeweils ein neues Rezept; sind alle durch, beginnt die Runde von vorn.
+     */
+    fun swapRecipe(entry: WeekplanRecipeEntity) {
+        if (entry.isLocked == 1) return
+        viewModelScope.launch {
+            val day = days.value.find { it.id == entry.weekplanDayId } ?: return@launch
+            val c = constraints.value
+            val recipesMap = allRecipes.value
+            val weekOthers = repository.recipesForDays(planningWindow().map { it.id })
+                .filter { it.id != entry.id }
+                .mapNotNull { recipesMap[it.recipeId] }
+            val pool = candidatePool(c)
+            val scoring = planScoring(c)
+            fun pick() = pickAlternative(
+                day = day,
+                current = recipesMap[entry.recipeId],
+                pool = pool,
+                weekOthers = weekOthers,
+                excludeIds = swapHistory.excluded(entry.id, entry.recipeId),
+                rules = c.toPlanRules(),
+                scoring = scoring,
+            )
+            val chosen = pick() ?: run {
+                swapHistory.restart(entry.id, entry.recipeId)
+                pick()
+            }
+            if (chosen == null) {
+                _events.emit(WeekplanEvent.NoAlternative)
+                return@launch
+            }
+            val undo = repository.replaceRecipe(entry, chosen.id)
+            recordHistory(chosen.id, day.planDate)
+            syncScheduler.triggerOneShot()
+            _events.emit(WeekplanEvent.Swapped(chosen.name.ifBlank { chosen.slug }, undo))
+        }
+    }
+
+    /** Schloss pro Rezept (wochenplan A17). */
+    fun toggleRecipeLock(entry: WeekplanRecipeEntity) {
+        viewModelScope.launch {
+            repository.setRecipeLocked(entry, locked = entry.isLocked == 0)
+            syncScheduler.triggerOneShot()
+        }
+    }
+
+    /** „Rückgängig" aus der Hinweisleiste. */
+    fun undo(undo: WeekplanUndo) {
+        viewModelScope.launch {
+            repository.undo(undo)
+            syncScheduler.triggerOneShot()
+        }
     }
 
     fun generateWeekplan() {
@@ -869,49 +1023,41 @@ class WeekplanViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Übernimmt die Rezepte der Vorwoche direkt in die Woche (wochenplan A17): gleiche Regeln
+     * wie „Woche neu planen" — feste Rezepte und „Kein Kochen"-Tage bleiben, mit „Rückgängig".
+     */
     fun repeatLastWeek() {
-        _generateStatus.value = WeekplanGenerateStatus.Loading
         viewModelScope.launch {
-            try {
-                val monday = mondayForOffset(_weekOffset.value)
-                val lastMonday = monday.minusWeeks(1)
-                val fmt = DateTimeFormatter.ISO_LOCAL_DATE
-                val lastDays = weekplanDao.getDaysBetween(
-                    lastMonday.format(fmt),
-                    lastMonday.plusDays(6).format(fmt),
-                )
-                if (lastDays.isEmpty()) {
-                    _generateStatus.value = WeekplanGenerateStatus.Error("Keine Vorwoche gefunden")
-                    return@launch
-                }
-                val assignments = mutableListOf<WeekplanAssignmentDto>()
-                val currentDays = days.value
-                lastDays.forEach { lastDay ->
-                    val lastDate = LocalDate.parse(lastDay.planDate, fmt)
-                    val dayOfWeek = lastDate.dayOfWeek
-                    val newDate = monday.with(dayOfWeek)
-                    val matchingCurrentDay = currentDays.find { it.planDate == newDate.format(fmt) }
-                    if (matchingCurrentDay != null) {
-                        val recipes = weekplanDao.recipesForDay(lastDay.id)
-                        val firstRecipe = recipes.firstOrNull() ?: return@forEach
-                        val recipe = allRecipes.value[firstRecipe.recipeId]
-                        assignments.add(
-                            WeekplanAssignmentDto(
-                                date = newDate.format(fmt),
-                                recipeId = firstRecipe.recipeId,
-                                recipeName = recipe?.name?.ifBlank { recipe.slug } ?: firstRecipe.recipeId,
-                            )
-                        )
-                    }
-                }
-                if (assignments.isEmpty()) {
-                    _generateStatus.value = WeekplanGenerateStatus.Error("Vorwoche hat keine Rezepte")
-                    return@launch
-                }
-                _generateStatus.value = WeekplanGenerateStatus.Proposal(assignments, emptyList())
-            } catch (e: Exception) {
-                _generateStatus.value = WeekplanGenerateStatus.Error(e.message ?: "Fehler")
+            val fmt = DateTimeFormatter.ISO_LOCAL_DATE
+            val monday = mondayForOffset(_weekOffset.value)
+            val previousDays = weekplanDao.getDaysBetween(
+                monday.minusWeeks(1).format(fmt),
+                monday.minusDays(1).format(fmt),
+            )
+            val window = planningWindow()
+            val change = previousWeekChange(
+                window = window,
+                recipesByDay = repository.recipesForDays(window.map { it.id }).groupBy { it.weekplanDayId },
+                previousDays = previousDays,
+                previousRecipesByDay = repository.recipesForDays(previousDays.map { it.id })
+                    .groupBy { it.weekplanDayId },
+            )
+            if (change.additions.isEmpty()) {
+                _events.emit(WeekplanEvent.NoPreviousWeek)
+                return@launch
             }
+            val undo = repository.applyPlanChange(change)
+            recordHistory(change.additions, window)
+            syncScheduler.triggerOneShot()
+            _events.emit(WeekplanEvent.Planned(change.additions.size, warning = null, undo = undo))
+        }
+    }
+
+    private suspend fun recordHistory(additions: List<NewWeekplanEntry>, window: List<WeekplanDayEntity>) {
+        val dateByDay = window.associate { it.id to it.planDate }
+        additions.forEach { addition ->
+            dateByDay[addition.dayId]?.let { recordHistory(addition.recipeId, it) }
         }
     }
 
