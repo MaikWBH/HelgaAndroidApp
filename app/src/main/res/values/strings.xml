@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Helga</string>
 
     <!-- Onboarding -->
@@ -293,15 +293,10 @@
     <string name="weekplan_export_preview_confirm">Übernehmen</string>
     <string name="weekplan_export_day">Tag auf Einkaufsliste</string>
     <string name="weekplan_export_week">Woche auf Einkaufsliste</string>
-    <string name="weekplan_regenerate_day">Tag neu generieren</string>
-    <string name="weekplan_lock_day">Tag sperren</string>
-    <string name="weekplan_lock_badge">Gesperrt</string>
     <string name="weekplan_markers_title">Tagesmarker</string>
     <string name="weekplan_markers_empty_hint">Noch keine Tagesmarker angelegt — verwaltbar unter Einstellungen → Erweitert</string>
     <string name="weekplan_more">Mehr</string>
     <string name="weekplan_repeat_last_week">Letzte Woche übernehmen</string>
-    <string name="weekplan_ai_generating">KI erstellt Wochenplan…</string>
-    <string name="weekplan_constraints_title">Planungs-Constraints</string>
     <string name="weekplan_max_meat">Max. Fleisch-Tage</string>
     <string name="weekplan_max_fish">Max. Fisch-Tage</string>
     <string name="weekplan_min_veg">Min. Vegetarische Tage</string>
@@ -310,26 +305,51 @@
     <string name="recipe_share">Rezept teilen</string>
     <string name="recipe_weekplan_no_days">Keine Tage in der aktuellen Woche vorhanden</string>
     <string name="weekplan_max_repeat">Wiederholungssperre (Tage)</string>
-    <string name="weekplan_proposal_title">KI-Vorschlag</string>
-    <string name="weekplan_proposal_accept">Annehmen</string>
-    <string name="weekplan_proposal_discard">Verwerfen</string>
-    <string name="weekplan_constraints_save">Constraints speichern</string>
     <string name="weekplan_no_recipes_error">Keine passenden Rezepte gefunden</string>
-    <string name="weekplan_generate">Plan generieren</string>
-    <string name="weekplan_anchor_title">Anker-Rezepte wählen</string>
-    <string name="weekplan_anchor_subtitle">Wähle bis zu 3 Rezepte als Fixpunkte</string>
-    <string name="weekplan_anchor_skip">Ohne Anker generieren</string>
-    <string name="weekplan_anchor_generate">Plan erstellen</string>
+    <string name="weekplan_generate">Wochenplan erstellen</string>
     <string name="weekplan_prev_week">Vorherige Woche</string>
     <string name="weekplan_next_week">Nächste Woche</string>
     <string name="weekplan_today">Heute</string>
-    <string name="weekplan_toggle_skip">Kein Kochen an diesem Tag</string>
     <string name="weekplan_skip_badge">Kein Kochen</string>
     <string name="weekplan_skip_confirm_title">Tag entfernen?</string>
     <string name="weekplan_skip_confirm_text">Für diesen Tag ist bereits etwas geplant. Beim Markieren als \"kein Kochen\" wird die Zuweisung entfernt.</string>
     <string name="weekplan_skip_confirm_action">Entfernen</string>
     <string name="weekplan_skip_confirm_cancel">Abbrechen</string>
     <string name="weekplan_add_day">Tag hinzufügen</string>
+    <!-- Wochenplan vereinfachen (wochenplan A17) -->
+    <string name="weekplan_create_fill">Freie Tage füllen</string>
+    <plurals name="weekplan_create_fill_hint">
+        <item quantity="one">%d freier Tag wird belegt – Geplantes bleibt</item>
+        <item quantity="other">%d freie Tage werden belegt – Geplantes bleibt</item>
+    </plurals>
+    <string name="weekplan_create_fill_none">Keine freien Tage – alles ist schon geplant</string>
+    <string name="weekplan_create_replan">Woche neu planen</string>
+    <plurals name="weekplan_create_replan_hint">
+        <item quantity="one">%d Tag wird neu belegt</item>
+        <item quantity="other">%d Tage werden neu belegt</item>
+    </plurals>
+    <plurals name="weekplan_create_locked_hint">
+        <item quantity="one">%d festes Rezept bleibt</item>
+        <item quantity="other">%d feste Rezepte bleiben</item>
+    </plurals>
+    <string name="weekplan_rules">Regeln anpassen</string>
+    <!-- „kcal" ist eine Einheit, kein Plural-Wort -->
+    <string name="weekplan_rules_summary" tools:ignore="PluralsCandidate">🥩 ≤ %1$d · 🐟 ≤ %2$d · 🥬 ≥ %3$d · 🔥 ≤ %4$d kcal</string>
+    <string name="weekplan_max_kcal">Max. kcal pro Portion</string>
+    <string name="weekplan_prefer_organic">🌿 Bio bevorzugt</string>
+    <string name="weekplan_exclude_allergens">🚫 Allergene ausschließen</string>
+    <plurals name="weekplan_planned">
+        <item quantity="one">%d Rezept eingeplant</item>
+        <item quantity="other">%d Rezepte eingeplant</item>
+    </plurals>
+    <string name="weekplan_swapped">Ersetzt durch %s</string>
+    <string name="weekplan_undo">Rückgängig</string>
+    <string name="weekplan_nothing_to_plan">Nichts zu planen – alle Tage sind belegt oder ausgelassen</string>
+    <string name="weekplan_no_alternative">Keine weitere passende Alternative gefunden</string>
+    <string name="weekplan_no_previous_week">Vorwoche hat keine Rezepte</string>
+    <string name="weekplan_swap_recipe">Alternative vorschlagen</string>
+    <string name="weekplan_lock_recipe">Rezept festsetzen</string>
+    <string name="weekplan_unlock_recipe">Festsetzen aufheben</string>
 
     <!-- Bottom Navigation -->
     <string name="nav_shopping">Einkaufen</string>

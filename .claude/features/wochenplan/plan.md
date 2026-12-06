@@ -1,6 +1,6 @@
 # Feature: Wochenplan
 
-> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · **Aufgaben:** 2 offen (14 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-05 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · **Aufgaben:** 1 offen (15 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
 
 Dritter Bottom-Nav-Tab und Bindeglied zwischen Rezepten und Einkaufsliste.
 
@@ -567,7 +567,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       `addDayToWeek`, `canExtendWeek`, Ausschluss in `generateWeekplan`/`regenerateDay`),
       `WeekplanScreen` (Badge, Toggle, Bestätigungsdialog, „+ Tag"-Button), Sync
       (`SyncDto`/`SyncEngine`/`server/app/db.py`/`server/app/sync.py`). Kompiliert erfolgreich.
-- [ ] **A17** — **Planerstellung vereinfachen** (Vereinfachungs-Interview 2026-12-05, Fragen
+- [x] **A17** — **Planerstellung vereinfachen** (Vereinfachungs-Interview 2026-12-05, Fragen
       9–20): Erstellen-Sheet mit „Freie Tage füllen"/„Woche neu planen" und eingeklappten
       Regeln statt Sofort-Generierung; Ergebnis direkt in die Woche mit „Rückgängig" statt
       `ProposalSheet`; Schloss + Tausch-Knopf pro Rezept (neues Feld
@@ -578,6 +578,24 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       mehreren Rezepten, „Letzte Woche übernehmen", Alphabet-Vorzug bei Gleichstand);
       mindestens 1× Fisch · L · Impact hoch —
       Schritt-für-Schritt-Plan: [A17-wochenplan-vereinfachen.md](A17-wochenplan-vereinfachen.md)
+      — **umgesetzt:** Task 1: Room 36→37 (`WeekplanRecipeEntity.isLocked`, `MIGRATION_36_37`
+      überträgt Tagessperren auf die aktiven Rezepte, `37.json`), Sync App + Server (`SyncDto`,
+      `SyncEngine`, `server/app/db.py`/`models.py`/`sync.py`). Task 2–4: neuer reiner Planer
+      `ui/weekplan/WeekplanPlanner.kt` (Kandidatenfilter mit kcal pro Portion und Saisonfilter
+      nur im Sommer/Winter, `planTargets`/`planPreview`/`previousWeekChange`, `planWeek` und
+      `pickAlternative` mit Fleisch-/Fisch-Obergrenzen, Veggie-Mindestwert, mindestens 1× Fisch,
+      Mischen vor dem Sortieren, `SwapHistory`) und `data/model/WeekplanPlanChange.kt`. Task 5:
+      `WeekplanDao`/`WeekplanRepository` (`recipesForDays`, `setRecipeLocked`, `applyPlanChange`,
+      `replaceRecipe`, `undo` mit frischem Zeitstempel). Task 6: `WeekplanViewModel`
+      (`createPlan`, `swapRecipe`, `toggleRecipeLock`, `undo`, `repeatLastWeek` direkt in die
+      Woche, `WeekplanEvent`). Task 7: `WeekplanScreen` (Erstellen-Sheet mit eingeklappten
+      Regeln, Schloss und Tausch-Knopf je Rezept, Hinweisleiste mit „Rückgängig"); entfernt:
+      `ProposalSheet`, Regler-Karte, Tages-Schloss, Tages-Würfel, Lade-Overlay,
+      `WeekplanAssignmentDto`, alte Texte. Tests: `WeekplanFiltersTest` (16),
+      `WeekplanPlannerTest` (21), `WeekplanRepositoryPlanTest` (5), `SyncEngineTest`,
+      `server/tests/test_sync_weekplan_lock.py` (2); 159 App-Tests grün, Lint ohne
+      Wochenplan-Befund. Gerätetest (Plan Task 7, Step 7) steht aus. Den Server vor dem
+      App-Update ausrollen (`cd server && make deploy`).
 - [ ] **A18** — Folgewoche nicht mehr in der aktuellen Woche anzeigen (siehe „Bugs", Fund vom
       2026-12-05): Das 14-Tage-Fenster aus A15 zeigt bereits angelegte Tage der nächsten Woche
       mit an; Export „ganze Woche", `weekBalance` und `weekNutrition` zählen sie mit. Braucht

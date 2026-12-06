@@ -13,8 +13,8 @@ import kotlin.random.Random
 
 /*
  * Reine Planungslogik des Wochenplans (wochenplan A17) — ohne Room, ohne ViewModel, mit
- * injizierbarem Zufall testbar. Ersetzt die drei fast gleichen Auswahl-Algorithmen aus
- * generateWeekplan(), regenerateProposalDay() und regenerateDay().
+ * injizierbarem Zufall testbar. Ersetzt die drei fast gleichen Auswahl-Algorithmen, die vorher
+ * im ViewModel standen (Woche generieren, Vorschlagstag und einzelnen Tag neu würfeln).
  */
 
 /** Grobe Einordnung eines Rezepts für die Wochenbalance. */

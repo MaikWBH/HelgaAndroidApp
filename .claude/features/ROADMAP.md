@@ -173,7 +173,7 @@ empirisch gegen den alten Code verifiziert (schlagen dort nachweislich fehl).
 
 | Punkt | Inhalt |
 |-------|--------|
-| ⬜ **wochenplan A17** | Planerstellung vereinfachen: Auswahl „Freie Tage füllen"/„Woche neu planen", Ergebnis direkt in die Woche mit „Rückgängig", Schloss + Tausch-Knopf pro Rezept, Regler im Erstellen-Sheet, Generator-Fehler behoben. Interview erledigt, Schritt-für-Schritt-Plan: [wochenplan/A17-wochenplan-vereinfachen.md](wochenplan/A17-wochenplan-vereinfachen.md) |
+| ✅ **wochenplan A17** | Planerstellung vereinfachen: Auswahl „Freie Tage füllen"/„Woche neu planen", Ergebnis direkt in die Woche mit „Rückgängig", Schloss + Tausch-Knopf pro Rezept, Regler im Erstellen-Sheet, Generator-Fehler behoben. Interview erledigt, Schritt-für-Schritt-Plan: [wochenplan/A17-wochenplan-vereinfachen.md](wochenplan/A17-wochenplan-vereinfachen.md) |
 | ⬜ **wochenplan A18** | Folgewoche erscheint in der aktuellen Woche (Fund aus der A17-Analyse) — braucht eigene Modellentscheidung |
 
 ---

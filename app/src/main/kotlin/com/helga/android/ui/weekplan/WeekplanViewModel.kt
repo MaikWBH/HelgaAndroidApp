@@ -24,7 +24,6 @@ import com.helga.android.data.local.dao.ShoppingDao
 import com.helga.android.data.local.dao.WeekplanConstraintsDao
 import com.helga.android.data.local.dao.WeekplanDao
 import com.helga.android.data.local.dao.WeekplanSettingsDao
-import com.helga.android.data.remote.dto.WeekplanAssignmentDto
 import com.helga.android.data.repository.WeekplanRepository
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.sync.SyncScheduler
@@ -79,16 +78,6 @@ sealed interface WeekplanEvent {
     data object NoRecipes : WeekplanEvent
     data object NoAlternative : WeekplanEvent
     data object NoPreviousWeek : WeekplanEvent
-}
-
-sealed interface WeekplanGenerateStatus {
-    data object Idle : WeekplanGenerateStatus
-    data object Loading : WeekplanGenerateStatus
-    data class Proposal(
-        val assignments: List<WeekplanAssignmentDto>,
-        val warnings: List<String> = emptyList(),
-    ) : WeekplanGenerateStatus
-    data class Error(val message: String) : WeekplanGenerateStatus
 }
 
 @HiltViewModel
@@ -223,9 +212,6 @@ class WeekplanViewModel @Inject constructor(
     /** Schon gezeigte Alternativen je Eintrag, damit wiederholtes Tauschen nicht zurückspringt. */
     private val swapHistory = SwapHistory()
 
-    private val _exportEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val exportEvent = _exportEvent
-
     val serverUrl: StateFlow<String> = preferences.connection
         .map { it.serverUrl }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
@@ -252,9 +238,6 @@ class WeekplanViewModel @Inject constructor(
     val planPreview: StateFlow<PlanPreview> = combine(days, weekRecipes, preferences.weekplanDays) { dayList, recipesByDay, planDays ->
         planPreview(dayList.take(planDays), recipesByDay)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanPreview())
-
-    private val _generateStatus = MutableStateFlow<WeekplanGenerateStatus>(WeekplanGenerateStatus.Idle)
-    val generateStatus: StateFlow<WeekplanGenerateStatus> = _generateStatus
 
     val feedbackForSelectedDay: StateFlow<Map<String, Int>> = _selectedDayId
         .flatMapLatest { dayId ->
@@ -355,19 +338,6 @@ class WeekplanViewModel @Inject constructor(
     fun toggleSkipped(day: WeekplanDayEntity) {
         viewModelScope.launch {
             repository.setSkipped(day.id, day.isSkipped == 0)
-            syncScheduler.triggerOneShot()
-        }
-    }
-
-    /**
-     * Sperrt einen Tag gegen Überschreiben durch Wochenplan-Generierung und Reroll, oder hebt
-     * die Sperre wieder auf (wochenplan A10 — Ankerrezepte). Ersetzt den bisherigen impliziten
-     * Mechanismus ("jeder Tag mit Rezept bleibt automatisch stehen"): ohne Sperre wird ein Tag
-     * bei „Woche generieren" jetzt auch dann neu belegt, wenn er bereits ein Rezept hat.
-     */
-    fun toggleLocked(day: WeekplanDayEntity) {
-        viewModelScope.launch {
-            weekplanDao.setLocked(day.id, if (day.isLocked == 0) 1 else 0, System.currentTimeMillis())
             syncScheduler.triggerOneShot()
         }
     }
@@ -519,37 +489,6 @@ class WeekplanViewModel @Inject constructor(
         _exportPreview.value = null
     }
 
-    fun saveConstraints(
-        maxMeat: Int,
-        maxFish: Int,
-        minVeg: Int,
-        maxRepeat: Int,
-        maxKcalPerPortion: Int = 700,
-        preferOrganic: Boolean = false,
-        excludeAllergens: List<String> = emptyList(),
-    ) {
-        viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val allergenJson = com.squareup.moshi.Moshi.Builder().build()
-                .adapter(List::class.java).toJson(excludeAllergens)
-            weekplanConstraintsDao.upsert(
-                WeekplanConstraintsEntity(
-                    id = "global",
-                    maxMeatPerWeek = maxMeat,
-                    maxFishPerWeek = maxFish,
-                    minVegetarianPerWeek = minVeg,
-                    maxRepeatDays = maxRepeat,
-                    maxKcalPerPortion = maxKcalPerPortion,
-                    preferOrganic = if (preferOrganic) 1 else 0,
-                    excludeAllergens = allergenJson,
-                    updatedAt = now,
-                    dirty = 1,
-                )
-            )
-            syncScheduler.triggerOneShot()
-        }
-    }
-
     /**
      * Gemeinsame Kandidaten-Filter für Generierung und Neuwürfeln — holt die für den
      * Allergen-Filter nötigen Zutaten (nur wenn tatsächlich Allergene ausgeschlossen sind) und
@@ -689,336 +628,6 @@ class WeekplanViewModel @Inject constructor(
     fun undo(undo: WeekplanUndo) {
         viewModelScope.launch {
             repository.undo(undo)
-            syncScheduler.triggerOneShot()
-        }
-    }
-
-    fun generateWeekplan() {
-        _generateStatus.value = WeekplanGenerateStatus.Loading
-        viewModelScope.launch {
-            try {
-                val c = constraints.value
-                val dayCount = preferences.weekplanDays.first()
-                val currentDays = days.value.take(dayCount).filter { it.isSkipped == 0 }
-                if (currentDays.isEmpty()) {
-                    _generateStatus.value = WeekplanGenerateStatus.Error("Keine Tage vorhanden")
-                    return@launch
-                }
-
-                // --- Anker-Rezepte: gesperrte Tage mit vorhandenem Rezept bleiben unangetastet,
-                // alle anderen (auch bereits befüllte) werden neu generiert (wochenplan A10) ---
-                val anchorDays = mutableMapOf<String, List<WeekplanRecipeEntity>>()
-                currentDays.filter { it.isLocked == 1 }.forEach { day ->
-                    val existing = weekplanDao.recipesForDay(day.id)
-                    if (existing.isNotEmpty()) anchorDays[day.id] = existing
-                }
-
-                // Kürzlich geplante Rezepte ausschließen (Wiederholungssperre)
-                val since = LocalDate.now().minusDays(c.maxRepeatDays.toLong())
-                    .format(DateTimeFormatter.ISO_LOCAL_DATE)
-                val recentIds = recipeHistoryDao.getRecentRecipeIds(since).toSet()
-
-                // Feedback-Scores laden (positiv = bevorzugt, negativ = vermeiden)
-                val allFeedback = recipeFeedbackDao.getAll()
-                val feedbackScores = allFeedback
-                    .groupBy { it.recipeId }
-                    .mapValues { (_, entries) -> entries.sumOf { it.liked } }
-
-                // Alle verfügbaren Rezepte
-                val allRecipesList = allRecipes.value.values.toList()
-                    .filter { it.deleted == 0 }
-                val candidates = allRecipesList.filter { it.id !in recentIds }
-                    .ifEmpty { allRecipesList } // Fallback wenn alle kürzlich geplant
-
-                if (candidates.isEmpty()) {
-                    _generateStatus.value = WeekplanGenerateStatus.Error("Keine Rezepte verfügbar")
-                    return@launch
-                }
-
-                val warnings = mutableListOf<String>()
-                val seasonAware = applyRecipeFilters(candidates, c, warnings)
-
-                // Rezepte nach Typ kategorisieren
-                val meatRecipes = seasonAware.filter { it.proteinType.lowercase() in listOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein") }
-                val fishRecipes = seasonAware.filter { it.proteinType.lowercase() in listOf("fisch", "fish", "meeresfrüchte", "seafood") }
-                val vegRecipes = seasonAware.filter { it.proteinType.lowercase() in listOf("vegetarisch", "vegetarian", "vegan") }
-                val otherRecipes = seasonAware.filter { it !in meatRecipes && it !in fishRecipes && it !in vegRecipes }
-
-                val quickRecipes = seasonAware.filter { it.effort.lowercase() in listOf("einfach", "easy", "schnell", "quick", "15min", "20min", "30min") }
-                val fancyRecipes = seasonAware.filter { it.effort.lowercase() in listOf("aufwendig", "elaborate", "gourmet", "fancy") }
-
-                val organicIds = if (c.preferOrganic == 1) recipeDao.recipeIdsWithOrganicTag().toSet() else emptySet()
-
-                val assignments = mutableListOf<WeekplanAssignmentDto>()
-                val usedIds = mutableSetOf<String>()
-                val usedCuisines = mutableListOf<String>()
-                var meatCount = 0
-                var fishCount = 0
-                var vegCount = 0
-
-                // Anker-Rezepte in Bilanz einrechnen
-                anchorDays.values.flatten().forEach { wr ->
-                    val recipe = allRecipes.value[wr.recipeId]
-                    usedIds.add(wr.recipeId)
-                    if (recipe != null) {
-                        when {
-                            recipe in meatRecipes || recipe.proteinType.lowercase() in listOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein") -> meatCount++
-                            recipe in fishRecipes || recipe.proteinType.lowercase() in listOf("fisch", "fish", "meeresfrüchte", "seafood") -> fishCount++
-                            recipe in vegRecipes || recipe.proteinType.lowercase() in listOf("vegetarisch", "vegetarian", "vegan") -> vegCount++
-                        }
-                        if (recipe.cuisine.isNotBlank()) usedCuisines.add(recipe.cuisine.lowercase())
-                    }
-                }
-
-                for (day in currentDays) {
-                    // Anker-Tag: bestehende Rezepte beibehalten
-                    val anchorList = anchorDays[day.id]
-                    if (anchorList != null) {
-                        val anchorRecipe = anchorList.firstOrNull()
-                        val recipe = anchorRecipe?.let { allRecipes.value[it.recipeId] }
-                        assignments.add(
-                            WeekplanAssignmentDto(
-                                date = day.planDate,
-                                recipeId = anchorRecipe?.recipeId ?: "",
-                                recipeName = recipe?.name?.ifBlank { recipe.slug } ?: "Anker",
-                                isLocked = true,
-                            )
-                        )
-                        continue
-                    }
-
-                    val isQuick = day.isQuickDay == 1
-                    val isGuest = day.isGuestDay == 1
-
-                    // Pool für diesen Tag bestimmen
-                    val dayPool = when {
-                        // Pflicht-Vegetarisch wenn Quote noch nicht erreicht und wenig Tage übrig
-                        vegCount < c.minVegetarianPerWeek && (currentDays.size - assignments.size) <= (c.minVegetarianPerWeek - vegCount) ->
-                            (vegRecipes + otherRecipes).filter { it.id !in usedIds }
-
-                        // Fleisch-Limit erreicht → kein Fleisch mehr
-                        meatCount >= c.maxMeatPerWeek ->
-                            (fishRecipes + vegRecipes + otherRecipes).filter { it.id !in usedIds }
-
-                        // Fisch-Limit erreicht → kein Fisch mehr
-                        fishCount >= c.maxFishPerWeek ->
-                            (meatRecipes + vegRecipes + otherRecipes).filter { it.id !in usedIds }
-
-                        else -> seasonAware.filter { it.id !in usedIds }
-                    }
-
-                    // Effort-Filter je nach Tages-Flag
-                    val effortFiltered = when {
-                        isQuick -> {
-                            val quick = dayPool.filter { it in quickRecipes }
-                            quick.ifEmpty { dayPool }
-                        }
-                        isGuest -> {
-                            val fancy = dayPool.filter { it in fancyRecipes }
-                            fancy.ifEmpty { dayPool }
-                        }
-                        else -> dayPool
-                    }
-
-                    val finalPool = effortFiltered.ifEmpty { dayPool }.ifEmpty { seasonAware }
-
-                    // Küchen-Diversität: Rezepte bevorzugen deren Küche noch nicht 2× vorkommt
-                    val diverseSorted = finalPool.sortedBy { recipe ->
-                        val c2 = recipe.cuisine.lowercase()
-                        if (c2.isBlank()) 0 else usedCuisines.count { it == c2 }
-                    }
-
-                    // Gewichtete Auswahl: Feedback-Score + Favoriten-Boost + Bio-Boost
-                    val chosen = diverseSorted
-                        .sortedByDescending {
-                            (feedbackScores[it.id] ?: 0) +
-                                (if (it.isFavorite == 1) 2 else 0) +
-                                (if (it.id in organicIds) 1 else 0)
-                        }
-                        .let { sorted ->
-                            // Top 40% bevorzugen, aber zufällig aus ihnen wählen
-                            val topCount = maxOf(1, (sorted.size * 0.4).toInt())
-                            sorted.take(topCount).random()
-                        }
-
-                    usedIds.add(chosen.id)
-                    if (chosen.cuisine.isNotBlank()) usedCuisines.add(chosen.cuisine.lowercase())
-                    when {
-                        chosen in meatRecipes -> meatCount++
-                        chosen in fishRecipes -> fishCount++
-                        chosen in vegRecipes -> vegCount++
-                    }
-
-                    assignments.add(
-                        WeekplanAssignmentDto(
-                            date = day.planDate,
-                            recipeId = chosen.id,
-                            recipeName = chosen.name.ifBlank { chosen.slug },
-                        )
-                    )
-                }
-
-                _generateStatus.value = WeekplanGenerateStatus.Proposal(assignments, warnings)
-            } catch (e: Exception) {
-                _generateStatus.value = WeekplanGenerateStatus.Error(e.message ?: "Fehler bei der Generierung")
-            }
-        }
-    }
-
-    fun applyProposal(assignments: List<WeekplanAssignmentDto>) {
-        viewModelScope.launch {
-            assignments.forEach { assignment ->
-                val day = days.value.find { it.planDate == assignment.date } ?: return@forEach
-                val existing = repository.observeRecipesForDay(day.id).first()
-                existing.forEach { entry ->
-                    repository.removeRecipe(entry)
-                }
-                repository.addRecipe(day.id, assignment.recipeId)
-                recordHistory(assignment.recipeId, assignment.date)
-            }
-            _generateStatus.value = WeekplanGenerateStatus.Idle
-            syncScheduler.triggerOneShot()
-            _exportEvent.tryEmit("applied")
-        }
-    }
-
-    fun discardProposal() {
-        _generateStatus.value = WeekplanGenerateStatus.Idle
-    }
-
-    fun regenerateProposalDay(index: Int) {
-        val current = (_generateStatus.value as? WeekplanGenerateStatus.Proposal) ?: return
-        val assignments = current.assignments.toMutableList()
-        val target = assignments[index]
-        if (target.isLocked) return
-
-        viewModelScope.launch {
-            val c = constraints.value
-            val recipesMap = allRecipes.value
-
-            // IDs der anderen Tage im Proposal
-            val otherIds = assignments.filterIndexed { i, _ -> i != index }.map { it.recipeId }.toSet()
-
-            // Bilanz ohne den zu ersetzenden Tag
-            var meatCount = 0; var fishCount = 0; var vegCount = 0
-            otherIds.forEach { id ->
-                when (recipesMap[id]?.proteinType?.lowercase()) {
-                    in listOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein") -> meatCount++
-                    in listOf("fisch", "fish", "meeresfrüchte", "seafood") -> fishCount++
-                    in listOf("vegetarisch", "vegetarian", "vegan") -> vegCount++
-                }
-            }
-
-            val since = LocalDate.now().minusDays(c.maxRepeatDays.toLong())
-                .format(DateTimeFormatter.ISO_LOCAL_DATE)
-            val recentIds = recipeHistoryDao.getRecentRecipeIds(since).toSet()
-
-            val allRecipesList = recipesMap.values.filter { it.deleted == 0 }
-            val recencyFiltered = allRecipesList
-                .filter { it.id !in recentIds && it.id !in otherIds && it.id != target.recipeId }
-                .ifEmpty { allRecipesList.filter { it.id !in otherIds && it.id != target.recipeId } }
-                .ifEmpty { allRecipesList }
-            val available = applyRecipeFilters(recencyFiltered, c)
-
-            val filtered = when {
-                meatCount >= c.maxMeatPerWeek && fishCount >= c.maxFishPerWeek ->
-                    available.filter { it.proteinType.lowercase() in listOf("vegetarisch", "vegetarian", "vegan") || it.proteinType.isBlank() }
-                meatCount >= c.maxMeatPerWeek ->
-                    available.filter { it.proteinType.lowercase() !in listOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein") }
-                fishCount >= c.maxFishPerWeek ->
-                    available.filter { it.proteinType.lowercase() !in listOf("fisch", "fish", "meeresfrüchte", "seafood") }
-                else -> available
-            }.ifEmpty { available }
-
-            // Quick/Guest-Day berücksichtigen
-            val day = days.value.find { it.planDate == target.date }
-            val effortFiltered = when {
-                day?.isQuickDay == 1 -> {
-                    val quick = filtered.filter { it.effort.lowercase() in listOf("einfach", "easy", "schnell", "quick", "15min", "20min", "30min") }
-                    quick.ifEmpty { filtered }
-                }
-                day?.isGuestDay == 1 -> {
-                    val fancy = filtered.filter { it.effort.lowercase() in listOf("aufwendig", "elaborate", "gourmet", "fancy") }
-                    fancy.ifEmpty { filtered }
-                }
-                else -> filtered
-            }
-
-            val chosen = effortFiltered.shuffled().firstOrNull() ?: return@launch
-            assignments[index] = WeekplanAssignmentDto(
-                date = target.date,
-                recipeId = chosen.id,
-                recipeName = chosen.name.ifBlank { chosen.slug },
-            )
-            val currentProposal = (_generateStatus.value as? WeekplanGenerateStatus.Proposal)
-            _generateStatus.value = WeekplanGenerateStatus.Proposal(assignments, currentProposal?.warnings ?: emptyList())
-        }
-    }
-
-    fun regenerateDay(dayId: String) {
-        viewModelScope.launch {
-            val day = days.value.find { it.id == dayId } ?: return@launch
-            if (day.isSkipped == 1 || day.isLocked == 1) return@launch
-            val c = constraints.value
-
-            // Sammle alle aktuellen Rezept-IDs der Woche (außer dem zu ersetzenden Tag)
-            val otherDayRecipeIds = days.value
-                .filter { it.id != dayId }
-                .flatMap { d -> weekplanDao.recipesForDay(d.id).map { it.recipeId } }
-                .toSet()
-
-            // Zähle aktuelle Bilanz (ohne den zu ersetzenden Tag)
-            val recipesMap = allRecipes.value
-            var meatCount = 0; var fishCount = 0; var vegCount = 0
-            otherDayRecipeIds.forEach { id ->
-                when (recipesMap[id]?.proteinType?.lowercase()) {
-                    in listOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein") -> meatCount++
-                    in listOf("fisch", "fish", "meeresfrüchte", "seafood") -> fishCount++
-                    in listOf("vegetarisch", "vegetarian", "vegan") -> vegCount++
-                }
-            }
-
-            val since = LocalDate.now().minusDays(c.maxRepeatDays.toLong())
-                .format(DateTimeFormatter.ISO_LOCAL_DATE)
-            val recentIds = recipeHistoryDao.getRecentRecipeIds(since).toSet()
-
-            val allRecipesList = recipesMap.values.filter { it.deleted == 0 }
-            val recencyFiltered = allRecipesList
-                .filter { it.id !in recentIds && it.id !in otherDayRecipeIds }
-                .ifEmpty { allRecipesList.filter { it.id !in otherDayRecipeIds } }
-                .ifEmpty { allRecipesList }
-            val available = applyRecipeFilters(recencyFiltered, c)
-
-            // Constraint-basierte Auswahl
-            val filtered = when {
-                meatCount >= c.maxMeatPerWeek && fishCount >= c.maxFishPerWeek ->
-                    available.filter { it.proteinType.lowercase() in listOf("vegetarisch", "vegetarian", "vegan") || it.proteinType.isBlank() }
-                meatCount >= c.maxMeatPerWeek ->
-                    available.filter { it.proteinType.lowercase() !in listOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein") }
-                fishCount >= c.maxFishPerWeek ->
-                    available.filter { it.proteinType.lowercase() !in listOf("fisch", "fish", "meeresfrüchte", "seafood") }
-                else -> available
-            }.ifEmpty { available }
-
-            // Quick/Guest-Day berücksichtigen
-            val effortFiltered = when {
-                day.isQuickDay == 1 -> {
-                    val quick = filtered.filter { it.effort.lowercase() in listOf("einfach", "easy", "schnell", "quick", "15min", "20min", "30min") }
-                    quick.ifEmpty { filtered }
-                }
-                day.isGuestDay == 1 -> {
-                    val fancy = filtered.filter { it.effort.lowercase() in listOf("aufwendig", "elaborate", "gourmet", "fancy") }
-                    fancy.ifEmpty { filtered }
-                }
-                else -> filtered
-            }
-
-            val chosen = effortFiltered.shuffled().firstOrNull() ?: return@launch
-
-            // Bestehende Rezepte des Tages entfernen
-            weekplanDao.recipesForDay(dayId).forEach { repository.removeRecipe(it) }
-            repository.addRecipe(dayId, chosen.id)
-            recordHistory(chosen.id, day.planDate)
             syncScheduler.triggerOneShot()
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,16 +22,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
@@ -39,13 +45,11 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
@@ -54,7 +58,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -63,9 +66,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -74,16 +79,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.Context
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -93,6 +99,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.helga.android.R
@@ -101,7 +108,6 @@ import com.helga.android.ui.components.MealSlots
 import com.helga.android.ui.components.mealSlotLabel
 import com.helga.android.ui.components.parseMarkerColor
 import com.helga.android.data.local.entity.RecipeEntity
-import com.helga.android.data.remote.dto.WeekplanAssignmentDto
 import com.helga.android.data.util.ImageUrls
 import com.helga.android.data.local.entity.ShoppingListEntity
 import com.helga.android.data.local.entity.WeekplanConstraintsEntity
@@ -114,6 +120,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,33 +145,38 @@ fun WeekplanScreen(
     val weekMarkers by viewModel.weekMarkers.collectAsStateWithLifecycle()
     val allMarkers by viewModel.allMarkers.collectAsStateWithLifecycle()
     val constraints by viewModel.constraints.collectAsStateWithLifecycle()
+    val planPreview by viewModel.planPreview.collectAsStateWithLifecycle()
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val weekOffset by viewModel.weekOffset.collectAsStateWithLifecycle()
     val weekLabel by viewModel.weekLabel.collectAsStateWithLifecycle()
-    val generateStatus by viewModel.generateStatus.collectAsStateWithLifecycle()
     val feedbackMap by viewModel.feedbackForSelectedDay.collectAsStateWithLifecycle()
     val weekBalance by viewModel.weekBalance.collectAsStateWithLifecycle()
     val weekNutrition by viewModel.weekNutrition.collectAsStateWithLifecycle()
     val userAllergies by viewModel.userAllergies.collectAsStateWithLifecycle()
     val canExtendWeek by viewModel.canExtendWeek.collectAsStateWithLifecycle()
     var exportPicker by remember { mutableStateOf<String?>(null) }
-    var constraintsExpanded by remember { mutableStateOf(false) }
+    var showCreateSheet by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var skipConfirmDay by remember { mutableStateOf<WeekplanDayEntity?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     val recipeById: (String) -> RecipeEntity? = { id -> allRecipes[id] }
 
     LaunchedEffect(weekOffset) { viewModel.ensureWeek() }
 
     LaunchedEffect(Unit) {
-        viewModel.exportEvent.collect {
-            val result = snackbarHostState.showSnackbar(
-                message = "Wochenplan erstellt",
-                actionLabel = "Zur Einkaufsliste",
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                exportPicker = "all"
+        viewModel.events.collect { event ->
+            // Neue Meldung ersetzt die alte, statt sich hinten anzustellen.
+            snackbarHostState.currentSnackbarData?.dismiss()
+            launch {
+                val undo = event.undo
+                val result = snackbarHostState.showSnackbar(
+                    message = weekplanEventMessage(context, event),
+                    actionLabel = undo?.let { context.getString(R.string.weekplan_undo) },
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed && undo != null) viewModel.undo(undo)
             }
         }
     }
@@ -213,16 +225,16 @@ fun WeekplanScreen(
         )
     }
 
-    val proposal = generateStatus as? WeekplanGenerateStatus.Proposal
-    if (proposal != null) {
-        ProposalSheet(
-            assignments = proposal.assignments,
-            warnings = proposal.warnings,
-            allRecipes = allRecipes,
-            serverUrl = serverUrl,
-            onAccept = { viewModel.applyProposal(proposal.assignments) },
-            onDismiss = viewModel::discardProposal,
-            onRegenerateDay = { index -> viewModel.regenerateProposalDay(index) },
+    if (showCreateSheet) {
+        CreatePlanSheet(
+            preview = planPreview,
+            constraints = constraints,
+            allergies = userAllergies,
+            onCreate = { mode, rules ->
+                showCreateSheet = false
+                viewModel.createPlan(mode, rules)
+            },
+            onDismiss = { showCreateSheet = false },
         )
     }
 
@@ -231,18 +243,10 @@ fun WeekplanScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.weekplan_title)) },
                 actions = {
-                    IconButton(onClick = { viewModel.generateWeekplan() }) {
+                    IconButton(onClick = { showCreateSheet = true }) {
                         Icon(
                             imageVector = Icons.Filled.Restaurant,
                             contentDescription = stringResource(R.string.weekplan_generate),
-                        )
-                    }
-                    IconButton(onClick = { constraintsExpanded = !constraintsExpanded }) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = stringResource(R.string.weekplan_constraints_title),
-                            tint = if (constraintsExpanded) MaterialTheme.colorScheme.primary
-                                    else LocalContentColor.current,
                         )
                     }
                     IconButton(onClick = { exportPicker = "all" }) {
@@ -324,18 +328,6 @@ fun WeekplanScreen(
                         }
                     }
                 }
-                item(key = "constraints_panel") {
-                    ConstraintsPanel(
-                        constraints = constraints,
-                        allergies = userAllergies,
-                        expanded = constraintsExpanded,
-                        onToggle = { constraintsExpanded = !constraintsExpanded },
-                        onSave = { maxMeat, maxFish, minVeg, maxRepeat, maxKcal, prefOrganic, excludeAllergies ->
-                            viewModel.saveConstraints(maxMeat, maxFish, minVeg, maxRepeat, maxKcal, prefOrganic, excludeAllergies)
-                            constraintsExpanded = false
-                        },
-                    )
-                }
                 item(key = "week_balance") {
                     val total = weekBalance.meat + weekBalance.fish + weekBalance.veg + weekBalance.other
                     if (total > 0) {
@@ -415,8 +407,8 @@ fun WeekplanScreen(
                                 viewModel.toggleSkipped(day)
                             }
                         },
-                        onRegenerateDay = { viewModel.regenerateDay(day.id) },
-                        onToggleLock = { viewModel.toggleLocked(day) },
+                        onToggleRecipeLock = viewModel::toggleRecipeLock,
+                        onSwapRecipe = viewModel::swapRecipe,
                         feedbackMap = feedbackMap,
                         onFeedback = { recipeId, liked -> viewModel.setFeedback(recipeId, day.planDate, liked) },
                         onSetMealSlot = viewModel::setMealSlot,
@@ -437,27 +429,6 @@ fun WeekplanScreen(
                 }
             }
 
-            if (generateStatus is WeekplanGenerateStatus.Loading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.weekplan_ai_generating),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -487,8 +458,8 @@ private fun DayCard(
     onToggleQuick: () -> Unit,
     onToggleGuest: () -> Unit,
     onToggleSkip: () -> Unit,
-    onRegenerateDay: () -> Unit,
-    onToggleLock: () -> Unit,
+    onToggleRecipeLock: (WeekplanRecipeEntity) -> Unit,
+    onSwapRecipe: (WeekplanRecipeEntity) -> Unit,
     feedbackMap: Map<String, Int>,
     onFeedback: (recipeId: String, liked: Int) -> Unit,
     onSetMealSlot: (WeekplanRecipeEntity, String) -> Unit,
@@ -536,14 +507,6 @@ private fun DayCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (day.isLocked == 1) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = stringResource(R.string.weekplan_lock_badge),
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
                     }
                     if (dateLabel.isNotBlank()) {
                         Text(
@@ -582,27 +545,11 @@ private fun DayCard(
                                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                         )
                     }
-                    IconButton(onClick = onToggleLock) {
-                        Icon(
-                            imageVector = if (day.isLocked == 1) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                            contentDescription = stringResource(R.string.weekplan_lock_day),
-                            tint = if (day.isLocked == 1) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        )
-                    }
                     IconButton(onClick = onExport) {
                         Icon(
                             imageVector = Icons.Filled.ShoppingCart,
                             contentDescription = stringResource(R.string.weekplan_export_day),
                             tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    IconButton(onClick = onRegenerateDay, enabled = day.isLocked == 0) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.weekplan_regenerate_day),
-                            tint = if (day.isLocked == 0) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                         )
                     }
                 }
@@ -630,7 +577,10 @@ private fun DayCard(
                         imageUrl = imageUrl,
                         liked = feedbackMap[entry.recipeId] ?: 0,
                         mealSlot = entry.mealSlot,
+                        locked = entry.isLocked == 1,
                         onNavigate = { onNavigateToRecipe(entry.recipeId) },
+                        onToggleLock = { onToggleRecipeLock(entry) },
+                        onSwap = { onSwapRecipe(entry) },
                         onRemove = { onRemoveRecipe(entry) },
                         onThumbUp = { onFeedback(entry.recipeId, 1) },
                         onThumbDown = { onFeedback(entry.recipeId, -1) },
@@ -792,7 +742,10 @@ private fun DayCard(
                         name = recipe?.name?.ifBlank { recipe.slug } ?: entry.recipeId,
                         imageUrl = imageUrl,
                         mealSlot = entry.mealSlot,
+                        locked = entry.isLocked == 1,
                         onNavigate = { onNavigateToRecipe(entry.recipeId) },
+                        onToggleLock = { onToggleRecipeLock(entry) },
+                        onSwap = { onSwapRecipe(entry) },
                     )
                 }
 
@@ -877,7 +830,10 @@ private fun RecipeItemRow(
     imageUrl: String?,
     liked: Int,
     mealSlot: String,
+    locked: Boolean,
     onNavigate: () -> Unit,
+    onToggleLock: () -> Unit,
+    onSwap: () -> Unit,
     onRemove: () -> Unit,
     onThumbUp: () -> Unit,
     onThumbDown: () -> Unit,
@@ -948,6 +904,7 @@ private fun RecipeItemRow(
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                     )
                 }
+                RecipePlanActions(locked = locked, onToggleLock = onToggleLock, onSwap = onSwap)
             }
         }
         IconButton(onClick = onRemove) {
@@ -965,7 +922,10 @@ private fun DayPreviewRecipeRow(
     name: String,
     imageUrl: String?,
     mealSlot: String,
+    locked: Boolean,
     onNavigate: () -> Unit,
+    onToggleLock: () -> Unit,
+    onSwap: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -1016,6 +976,34 @@ private fun DayPreviewRecipeRow(
         )
         if (mealSlot.isNotBlank()) {
             MealSlotBadge(mealSlot = mealSlot, onMealSlotChange = null)
+        }
+        RecipePlanActions(locked = locked, onToggleLock = onToggleLock, onSwap = onSwap)
+    }
+}
+
+/**
+ * Schloss + Tausch-Knopf je Rezept (wochenplan A17). Tauschen gibt es nur für lose Rezepte;
+ * muss in einer `Row` stehen.
+ */
+@Composable
+private fun RecipePlanActions(locked: Boolean, onToggleLock: () -> Unit, onSwap: () -> Unit) {
+    IconButton(onClick = onToggleLock) {
+        Icon(
+            imageVector = if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+            contentDescription = stringResource(
+                if (locked) R.string.weekplan_unlock_recipe else R.string.weekplan_lock_recipe
+            ),
+            tint = if (locked) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        )
+    }
+    if (!locked) {
+        IconButton(onClick = onSwap) {
+            Icon(
+                imageVector = Icons.Filled.Autorenew,
+                contentDescription = stringResource(R.string.weekplan_swap_recipe),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -1178,343 +1166,199 @@ private fun ExportPreviewDialog(
     )
 }
 
+/** Text der Hinweisleiste je Ereignis (wochenplan A17). */
+private fun weekplanEventMessage(context: Context, event: WeekplanEvent): String = when (event) {
+    is WeekplanEvent.Planned -> buildString {
+        append(context.resources.getQuantityString(R.plurals.weekplan_planned, event.count, event.count))
+        event.warning?.let { append("\n").append(it) }
+    }
+    is WeekplanEvent.Swapped -> context.getString(R.string.weekplan_swapped, event.recipeName)
+    WeekplanEvent.NothingToPlan -> context.getString(R.string.weekplan_nothing_to_plan)
+    WeekplanEvent.NoRecipes -> context.getString(R.string.weekplan_no_recipes_error)
+    WeekplanEvent.NoAlternative -> context.getString(R.string.weekplan_no_alternative)
+    WeekplanEvent.NoPreviousWeek -> context.getString(R.string.weekplan_no_previous_week)
+}
+
 /**
- * Direkt im Wochenplan eingebettet statt als separates `ModalBottomSheet` (wochenplan A8) — im
- * eingeklappten Zustand zeigt eine Kompaktzeile die aktiven Grenzwerte auf einen Blick, ohne
- * dass man dafür erst ein Overlay öffnen muss.
+ * Auswahl vor dem Planen (wochenplan A17): schützt vor versehentlichem Generieren. Die Regler
+ * liegen eingeklappt hinter „Regeln anpassen"; Änderungen gelten für diesen Lauf und werden
+ * beim Erstellen gespeichert, „Abbrechen" verwirft sie.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConstraintsPanel(
+private fun CreatePlanSheet(
+    preview: PlanPreview,
     constraints: WeekplanConstraintsEntity,
     allergies: List<String>,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    onSave: (maxMeat: Int, maxFish: Int, minVeg: Int, maxRepeat: Int, maxKcal: Int, prefOrganic: Boolean, excludeAllergies: List<String>) -> Unit,
+    onCreate: (PlanMode, WeekplanConstraintsEntity) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var draft by remember(constraints) { mutableStateOf(constraints) }
+    var rulesExpanded by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggle)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "🥩≤${constraints.maxMeatPerWeek} 🐟≤${constraints.maxFishPerWeek} " +
-                    "🥬≥${constraints.minVegetarianPerWeek} · 🔥≤${constraints.maxKcalPerPortion}kcal",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
+                text = stringResource(R.string.weekplan_generate),
+                style = MaterialTheme.typography.titleMedium,
             )
-            Icon(
-                imageVector = Icons.Filled.Tune,
-                contentDescription = stringResource(R.string.weekplan_constraints_title),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            PlanModeButton(
+                title = stringResource(R.string.weekplan_create_fill),
+                hint = if (preview.freeDays > 0) {
+                    pluralStringResource(R.plurals.weekplan_create_fill_hint, preview.freeDays, preview.freeDays)
+                } else {
+                    stringResource(R.string.weekplan_create_fill_none)
+                },
+                enabled = preview.freeDays > 0,
+                primary = true,
+                onClick = { onCreate(PlanMode.FILL_EMPTY, draft) },
             )
-        }
-
-        if (expanded) {
-            ConstraintsEditorContent(
-                constraints = constraints,
-                allergies = allergies,
-                onSave = onSave,
+            PlanModeButton(
+                title = stringResource(R.string.weekplan_create_replan),
+                hint = buildString {
+                    append(pluralStringResource(R.plurals.weekplan_create_replan_hint, preview.replanDays, preview.replanDays))
+                    if (preview.lockedRecipes > 0) {
+                        append(" · ")
+                        append(pluralStringResource(R.plurals.weekplan_create_locked_hint, preview.lockedRecipes, preview.lockedRecipes))
+                    }
+                },
+                enabled = preview.replanDays > 0,
+                primary = false,
+                onClick = { onCreate(PlanMode.REPLAN, draft) },
             )
+            HorizontalDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { rulesExpanded = !rulesExpanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.weekplan_rules), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(
+                            R.string.weekplan_rules_summary,
+                            draft.maxMeatPerWeek,
+                            draft.maxFishPerWeek,
+                            draft.minVegetarianPerWeek,
+                            draft.maxKcalPerPortion,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = if (rulesExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null, // Zustand ergibt sich aus dem sichtbaren Inhalt
+                )
+            }
+            if (rulesExpanded) {
+                ConstraintsEditor(value = draft, allergies = allergies, onChange = { draft = it })
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.recipe_delete_confirm_cancel))
+            }
         }
     }
 }
 
+@Composable
+private fun PlanModeButton(
+    title: String,
+    hint: String,
+    enabled: Boolean,
+    primary: Boolean,
+    onClick: () -> Unit,
+) {
+    val content: @Composable RowScope.() -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(hint, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (primary) {
+        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), content = content)
+    } else {
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/** Regler ohne eigenen Zustand: jede Änderung geht als neue Entity an [onChange]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConstraintsEditorContent(
-    constraints: WeekplanConstraintsEntity,
+private fun ConstraintsEditor(
+    value: WeekplanConstraintsEntity,
     allergies: List<String>,
-    onSave: (maxMeat: Int, maxFish: Int, minVeg: Int, maxRepeat: Int, maxKcal: Int, prefOrganic: Boolean, excludeAllergies: List<String>) -> Unit,
+    onChange: (WeekplanConstraintsEntity) -> Unit,
 ) {
-    var maxMeat by remember(constraints.maxMeatPerWeek) { mutableFloatStateOf(constraints.maxMeatPerWeek.toFloat()) }
-    var maxFish by remember(constraints.maxFishPerWeek) { mutableFloatStateOf(constraints.maxFishPerWeek.toFloat()) }
-    var minVeg by remember(constraints.minVegetarianPerWeek) { mutableFloatStateOf(constraints.minVegetarianPerWeek.toFloat()) }
-    var maxRepeat by remember(constraints.maxRepeatDays) { mutableFloatStateOf(constraints.maxRepeatDays.toFloat()) }
-    var maxKcal by remember(constraints.maxKcalPerPortion) { mutableFloatStateOf(constraints.maxKcalPerPortion.toFloat()) }
-    var preferOrganic by remember(constraints.preferOrganic) { mutableStateOf(constraints.preferOrganic == 1) }
-    var selectedAllergens by remember(constraints.excludeAllergens) {
-        mutableStateOf(parseAllergenJson(constraints.excludeAllergens))
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        HorizontalDivider()
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            text = "${stringResource(R.string.weekplan_max_meat)}: ${maxMeat.toInt()}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Slider(
-            value = maxMeat,
-            onValueChange = { maxMeat = it },
-            valueRange = 0f..7f,
-            steps = 6,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = "${stringResource(R.string.weekplan_max_fish)}: ${maxFish.toInt()}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Slider(
-            value = maxFish,
-            onValueChange = { maxFish = it },
-            valueRange = 0f..7f,
-            steps = 6,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = "${stringResource(R.string.weekplan_min_veg)}: ${minVeg.toInt()}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Slider(
-            value = minVeg,
-            onValueChange = { minVeg = it },
-            valueRange = 0f..7f,
-            steps = 6,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = "${stringResource(R.string.weekplan_max_repeat)}: ${maxRepeat.toInt()}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Slider(
-            value = maxRepeat,
-            onValueChange = { maxRepeat = it },
-            valueRange = 7f..28f,
-            steps = 20,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-
-        HorizontalDivider()
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "🔥 Nährwert-Budgets",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = "Max kcal/Portion: ${maxKcal.toInt()}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Slider(
-            value = maxKcal,
-            onValueChange = { maxKcal = it },
-            valueRange = 300f..1200f,
-            steps = 18,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-
+    val selectedAllergens = remember(value.excludeAllergens) { parseAllergenJson(value.excludeAllergens) }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        RuleSlider(stringResource(R.string.weekplan_max_meat), value.maxMeatPerWeek, 0..7) {
+            onChange(value.copy(maxMeatPerWeek = it))
+        }
+        RuleSlider(stringResource(R.string.weekplan_max_fish), value.maxFishPerWeek, 0..7) {
+            onChange(value.copy(maxFishPerWeek = it))
+        }
+        RuleSlider(stringResource(R.string.weekplan_min_veg), value.minVegetarianPerWeek, 0..7) {
+            onChange(value.copy(minVegetarianPerWeek = it))
+        }
+        RuleSlider(stringResource(R.string.weekplan_max_repeat), value.maxRepeatDays, 7..28) {
+            onChange(value.copy(maxRepeatDays = it))
+        }
+        RuleSlider(stringResource(R.string.weekplan_max_kcal), value.maxKcalPerPortion, 300..1200, step = 50) {
+            onChange(value.copy(maxKcalPerPortion = it))
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "🌿 Bio bevorzugt",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            androidx.compose.material3.Switch(
-                checked = preferOrganic,
-                onCheckedChange = { preferOrganic = it },
+            Text(stringResource(R.string.weekplan_prefer_organic), style = MaterialTheme.typography.bodyMedium)
+            Switch(
+                checked = value.preferOrganic == 1,
+                onCheckedChange = { onChange(value.copy(preferOrganic = if (it) 1 else 0)) },
             )
         }
-
         if (allergies.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "🚫 Allergene ausschließen",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.weekplan_exclude_allergens), style = MaterialTheme.typography.bodyMedium)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 allergies.forEach { allergen ->
-                    val selected = selectedAllergens.contains(allergen)
+                    val selected = allergen in selectedAllergens
                     FilterChip(
                         selected = selected,
                         onClick = {
-                            selectedAllergens = if (selected) {
-                                selectedAllergens - allergen
-                            } else {
-                                selectedAllergens + allergen
-                            }
+                            val updated = if (selected) selectedAllergens - allergen else selectedAllergens + allergen
+                            onChange(value.copy(excludeAllergens = allergenJson(updated)))
                         },
                         label = { Text(allergen) },
                     )
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-
-        Button(
-            onClick = { onSave(maxMeat.toInt(), maxFish.toInt(), minVeg.toInt(), maxRepeat.toInt(), maxKcal.toInt(), preferOrganic, selectedAllergens) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.weekplan_constraints_save))
-        }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProposalSheet(
-    assignments: List<WeekplanAssignmentDto>,
-    warnings: List<String> = emptyList(),
-    allRecipes: Map<String, RecipeEntity>,
-    serverUrl: String,
-    onAccept: () -> Unit,
-    onDismiss: () -> Unit,
-    onRegenerateDay: (Int) -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.weekplan_proposal_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(12.dp))
-            warnings.forEach { warning ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    Text(
-                        text = warning,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(8.dp),
-                    )
-                }
-            }
-
-            assignments.forEachIndexed { index, assignment ->
-                val recipe = allRecipes[assignment.recipeId]
-                val imageUrl = remember(recipe?.localImageUri, recipe?.imagePath, serverUrl) {
-                    val localUri = recipe?.localImageUri.orEmpty()
-                    val path = recipe?.imagePath.orEmpty()
-                    when {
-                        localUri.isNotBlank() -> localUri
-                        path.isNotBlank() && serverUrl.isNotBlank() ->
-                            ImageUrls.serverImageUrl(serverUrl, path)
-                        else -> null
-                    }
-                }
-                val proteinEmoji = when (recipe?.proteinType?.lowercase()) {
-                    in listOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein") -> "🥩"
-                    in listOf("fisch", "fish", "meeresfrüchte", "seafood") -> "🐟"
-                    in listOf("vegetarisch", "vegetarian", "vegan") -> "🥬"
-                    else -> ""
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (imageUrl != null) {
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(6.dp)),
-                            contentScale = ContentScale.Crop,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = assignment.recipeName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = assignment.date,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (proteinEmoji.isNotBlank()) {
-                                Text(proteinEmoji, style = MaterialTheme.typography.labelSmall)
-                            }
-                            if (recipe != null && recipe.totalTime.isNotBlank()) {
-                                Text(
-                                    text = recipe.totalTime,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    if (assignment.isLocked) {
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = stringResource(R.string.weekplan_lock_badge),
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        IconButton(onClick = { onRegenerateDay(index) }) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = stringResource(R.string.weekplan_regenerate_day),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.weekplan_proposal_discard))
-                }
-                Button(onClick = onAccept) {
-                    Text(stringResource(R.string.weekplan_proposal_accept))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
+private fun RuleSlider(label: String, value: Int, range: IntRange, step: Int = 1, onChange: (Int) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("$label: $value", style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = (range.last - range.first) / step - 1,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
-

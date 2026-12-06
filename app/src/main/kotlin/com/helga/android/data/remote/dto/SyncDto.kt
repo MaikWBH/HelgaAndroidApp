@@ -565,14 +565,6 @@ data class ImportedIngredientDto(
 data class ImportedInstructionDto(val text: String = "")
 
 @JsonClass(generateAdapter = true)
-data class WeekplanAssignmentDto(
-    val date: String = "",
-    @Json(name = "recipe_id") val recipeId: String = "",
-    @Json(name = "recipe_name") val recipeName: String = "",
-    val isLocked: Boolean = false,
-)
-
-@JsonClass(generateAdapter = true)
 data class ImportedRecipeDto(
     val name: String = "",
     val description: String = "",
