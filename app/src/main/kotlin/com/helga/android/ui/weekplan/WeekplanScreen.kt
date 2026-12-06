@@ -1178,14 +1178,6 @@ private fun ExportPreviewDialog(
     )
 }
 
-fun parseAllergenJson(json: String): List<String> = json
-    .trim()
-    .removePrefix("[")
-    .removeSuffix("]")
-    .split(",")
-    .map { it.trim().trim('"') }
-    .filter { it.isNotBlank() }
-
 /**
  * Direkt im Wochenplan eingebettet statt als separates `ModalBottomSheet` (wochenplan A8) — im
  * eingeklappten Zustand zeigt eine Kompaktzeile die aktiven Grenzwerte auf einen Blick, ohne

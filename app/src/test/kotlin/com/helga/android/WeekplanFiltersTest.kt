@@ -3,9 +3,13 @@ package com.helga.android
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.local.entity.WeekplanConstraintsEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
+import com.helga.android.ui.weekplan.ProteinCategory
 import com.helga.android.ui.weekplan.WeekBalance
+import com.helga.android.ui.weekplan.allergenJson
 import com.helga.android.ui.weekplan.computeWeekBalance
 import com.helga.android.ui.weekplan.filterCandidateRecipes
+import com.helga.android.ui.weekplan.parseAllergenJson
+import com.helga.android.ui.weekplan.proteinCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,7 +17,7 @@ import java.time.LocalDate
 
 /**
  * Tests für Constraint-Auswertung (`filterCandidateRecipes`) und `weekBalance`
- * (`computeWeekBalance`) — wochenplan A5.
+ * (`computeWeekBalance`) — wochenplan A5; kcal pro Portion, Saison und Einordnung — wochenplan A17.
  */
 class WeekplanFiltersTest {
 
@@ -90,15 +94,16 @@ class WeekplanFiltersTest {
     // ── filterCandidateRecipes: Kcal-Budget ─────────────────────────────────────
 
     @Test
-    fun `excludes recipes over the kcal budget but keeps unrated recipes`() {
+    fun `kcal budget applies per portion of the four-portion baseline and keeps unrated recipes`() {
         val candidates = listOf(
-            recipe("cheap", nutritionKcal = 400.0),
-            recipe("expensive", nutritionKcal = 900.0),
+            recipe("cheap", nutritionKcal = 1600.0),
+            recipe("borderline", nutritionKcal = 2800.0),
+            recipe("expensive", nutritionKcal = 3600.0),
             recipe("unrated", nutritionKcal = 0.0),
         )
         val constraints = WeekplanConstraintsEntity(maxKcalPerPortion = 700)
         val result = filterCandidateRecipes(candidates, constraints, emptyMap())
-        assertEquals(setOf("cheap", "unrated"), result.map { it.id }.toSet())
+        assertEquals(setOf("cheap", "borderline", "unrated"), result.map { it.id }.toSet())
     }
 
     // ── filterCandidateRecipes: Saison ──────────────────────────────────────────
@@ -114,6 +119,31 @@ class WeekplanFiltersTest {
         )
         val result = filterCandidateRecipes(candidates, WeekplanConstraintsEntity(), emptyMap(), today = summer)
         assertEquals(setOf("summerDish", "anytime", "unrated"), result.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `winter keeps winter, year-round and unrated recipes`() {
+        val january = LocalDate.of(2027, 1, 10)
+        val candidates = listOf(
+            recipe("summerDish", seasonFit = "sommer"),
+            recipe("winterDish", seasonFit = "Winter"),
+            recipe("anytime", seasonFit = "ganzjährig"),
+            recipe("unrated", seasonFit = ""),
+        )
+        val result = filterCandidateRecipes(candidates, WeekplanConstraintsEntity(), emptyMap(), today = january)
+        assertEquals(setOf("winterDish", "anytime", "unrated"), result.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `transitional months apply no season filter`() {
+        val april = LocalDate.of(2027, 4, 10)
+        val candidates = listOf(
+            recipe("summerDish", seasonFit = "sommer"),
+            recipe("winterDish", seasonFit = "winter"),
+            recipe("anytime", seasonFit = "ganzjährig"),
+        )
+        val result = filterCandidateRecipes(candidates, WeekplanConstraintsEntity(), emptyMap(), today = april)
+        assertEquals(setOf("summerDish", "winterDish", "anytime"), result.map { it.id }.toSet())
     }
 
     @Test
@@ -170,5 +200,23 @@ class WeekplanFiltersTest {
     @Test
     fun `empty week yields an all-zero balance`() {
         assertEquals(WeekBalance(), computeWeekBalance(emptyMap(), emptyMap()))
+    }
+
+    // ── Einordnung und Allergen-JSON (wochenplan A17) ───────────────────────────
+
+    @Test
+    fun `protein category trims and ignores case`() {
+        assertEquals(ProteinCategory.FISH, proteinCategory("  Fisch "))
+        assertEquals(ProteinCategory.MEAT, proteinCategory("POULTRY"))
+        assertEquals(ProteinCategory.VEG, proteinCategory("vegan"))
+        assertEquals(ProteinCategory.OTHER, proteinCategory("Tofu"))
+        assertEquals(ProteinCategory.OTHER, proteinCategory(""))
+    }
+
+    @Test
+    fun `allergen json round-trips through the parser`() {
+        val json = allergenJson(listOf("Nuss", "Milch"))
+        assertEquals(listOf("Nuss", "Milch"), parseAllergenJson(json))
+        assertEquals("[]", allergenJson(emptyList()))
     }
 }
