@@ -108,6 +108,9 @@ interface WeekplanDao {
     @Query("UPDATE weekplan_days SET isSkipped = :skipped, updatedAt = :ts, dirty = 1 WHERE id = :id")
     suspend fun setSkipped(id: String, skipped: Int, ts: Long)
 
+    @Query("UPDATE weekplan_days SET appendedToWeek = :weekMonday, updatedAt = :ts, dirty = 1 WHERE id = :id")
+    suspend fun setAppendedToWeek(id: String, weekMonday: String, ts: Long)
+
     @Query("UPDATE weekplan_recipes SET isLocked = :locked, updatedAt = :ts, dirty = 1 WHERE id = :id")
     suspend fun setRecipeLocked(id: String, locked: Int, ts: Long)
 

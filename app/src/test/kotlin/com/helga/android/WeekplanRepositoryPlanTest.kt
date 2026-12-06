@@ -1,6 +1,7 @@
 package com.helga.android
 
 import com.helga.android.data.local.dao.WeekplanDao
+import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.model.NewWeekplanEntry
 import com.helga.android.data.model.PlanChange
@@ -93,5 +94,67 @@ class WeekplanRepositoryPlanTest {
         repository.setRecipeLocked(entry("e1"), locked = false)
         coVerify { dao.setRecipeLocked("e1", 1, any()) }
         coVerify { dao.setRecipeLocked("e1", 0, any()) }
+    }
+
+    @Test
+    fun `moving puts the entry locked behind the target day's recipes and undo brings it back`() = runTest {
+        coEvery { dao.findDayByDate("2026-12-15") } returns WeekplanDayEntity(id = "t", planDate = "2026-12-15")
+        coEvery { dao.maxRecipePosition("t") } returns 1
+        val moved = slot<WeekplanRecipeEntity>()
+        coEvery { dao.upsertWeekplanRecipe(capture(moved)) } returns Unit
+        val original = entry("e")
+
+        val undo = repository.moveRecipe(original, "2026-12-15")
+
+        assertEquals(
+            original.copy(weekplanDayId = "t", position = 2, isLocked = 1, updatedAt = moved.captured.updatedAt, dirty = 1),
+            moved.captured,
+        )
+        assertTrue(moved.captured.updatedAt > original.updatedAt)
+        coVerify(exactly = 0) { dao.setSkipped(any(), any(), any()) }
+        assertEquals(WeekplanUndo(restore = listOf(original)), undo)
+    }
+
+    @Test
+    fun `moving onto a no-cooking day lifts the mark and undo sets it again`() = runTest {
+        coEvery { dao.findDayByDate("2026-12-15") } returns WeekplanDayEntity(id = "t", planDate = "2026-12-15", isSkipped = 1)
+        val original = entry("e")
+
+        val undo = repository.moveRecipe(original, "2026-12-15")
+
+        coVerify { dao.setSkipped("t", 0, any()) }
+        assertEquals(listOf("t"), undo.reskipDayIds)
+
+        val restored = slot<List<WeekplanRecipeEntity>>()
+        coEvery { dao.upsertWeekplanRecipes(capture(restored)) } returns Unit
+        repository.undo(undo)
+
+        assertEquals("d1", restored.captured.single().weekplanDayId)
+        assertTrue(restored.captured.single().updatedAt > original.updatedAt)
+        coVerify { dao.setSkipped("t", 1, any()) }
+    }
+
+    @Test
+    fun `moving to a day nobody opened yet creates that day`() = runTest {
+        coEvery { dao.findDayByDate("2026-12-15") } returns null
+        val created = slot<WeekplanDayEntity>()
+        coEvery { dao.upsertDay(capture(created)) } returns Unit
+        val moved = slot<WeekplanRecipeEntity>()
+        coEvery { dao.upsertWeekplanRecipe(capture(moved)) } returns Unit
+
+        repository.moveRecipe(entry("e"), "2026-12-15")
+
+        assertEquals("2026-12-15", created.captured.planDate)
+        assertEquals(created.captured.id, moved.captured.weekplanDayId)
+    }
+
+    @Test
+    fun `detaching a day only clears its week link`() = runTest {
+        repository.setAppendedToWeek("t", "")
+
+        coVerify { dao.setAppendedToWeek("t", "", any()) }
+        coVerify(exactly = 0) { dao.softDeleteDay(any(), any()) }
+        coVerify(exactly = 0) { dao.softDeleteWeekplanRecipe(any(), any()) }
+        coVerify(exactly = 0) { dao.softDeleteExtra(any(), any()) }
     }
 }

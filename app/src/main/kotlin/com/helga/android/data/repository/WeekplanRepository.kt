@@ -122,6 +122,33 @@ class WeekplanRepository @Inject constructor(
         if (undo.restore.isNotEmpty()) {
             weekplanDao.upsertWeekplanRecipes(undo.restore.map { it.copy(deleted = 0, updatedAt = ts, dirty = 1) })
         }
+        // Nur die Markierung zurücksetzen — [setSkipped] würde den Tag leeren
+        undo.reskipDayIds.forEach { weekplanDao.setSkipped(it, 1, ts) }
+    }
+
+    /**
+     * Verschiebt einen Eintrag an [targetDate] (wochenplan A19): gleiche Id und Mahlzeit,
+     * festgesetzt, hinter die Rezepte des Zieltags; hebt dort „Kein Kochen" auf. Legt den
+     * Zieltag an, falls ihn noch niemand geöffnet hat.
+     */
+    suspend fun moveRecipe(entry: WeekplanRecipeEntity, targetDate: String): WeekplanUndo {
+        val target = getOrCreateDay(targetDate)
+        val ts = System.currentTimeMillis()
+        val wasSkipped = target.isSkipped == 1
+        if (wasSkipped) weekplanDao.setSkipped(target.id, 0, ts)
+        val position = (weekplanDao.maxRecipePosition(target.id) ?: -1) + 1
+        weekplanDao.upsertWeekplanRecipe(
+            entry.copy(weekplanDayId = target.id, position = position, isLocked = 1, updatedAt = ts, dirty = 1)
+        )
+        return WeekplanUndo(
+            restore = listOf(entry),
+            reskipDayIds = if (wasSkipped) listOf(target.id) else emptyList(),
+        )
+    }
+
+    /** Hängt einen Tag an die Woche mit diesem ISO-Montag an; leer = abhängen (löscht nichts). */
+    suspend fun setAppendedToWeek(dayId: String, weekMonday: String) {
+        weekplanDao.setAppendedToWeek(dayId, weekMonday, System.currentTimeMillis())
     }
 
     /** Mahlzeiten-Tag je Eintrag setzen/löschen (wochenplan A14) — leerer String = kein Slot. */

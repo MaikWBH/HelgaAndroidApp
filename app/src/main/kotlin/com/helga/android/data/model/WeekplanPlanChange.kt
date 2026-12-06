@@ -20,9 +20,12 @@ data class PlanChange(
 
 /**
  * Alles, was „Rückgängig" braucht: [restore] sind Einträge im Zustand vor der Änderung (werden
- * mit `deleted = 0` zurückgeschrieben), [removeIds] die Ids der dabei neu angelegten Einträge.
+ * mit `deleted = 0` zurückgeschrieben), [removeIds] die Ids der dabei neu angelegten Einträge,
+ * [reskipDayIds] die Tage, die „Rückgängig" wieder auf „Kein Kochen" setzt (Verschieben hob die
+ * Markierung auf, wochenplan A19).
  */
 data class WeekplanUndo(
     val restore: List<WeekplanRecipeEntity> = emptyList(),
     val removeIds: List<String> = emptyList(),
+    val reskipDayIds: List<String> = emptyList(),
 )
