@@ -1,6 +1,6 @@
 # Feature: Rezepte
 
-> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · **Aufgaben:** 2 offen (10 erledigt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · **Aufgaben:** 0 offen (12 erledigt) · **Stand:** 2026-12-07 · **Priorität:** ⭐⭐⭐
 
 Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
 
@@ -20,7 +20,8 @@ Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
 - **Liste** (`RecipeListViewModel`): Freitextsuche (`setSearchQuery`), Favoritenfilter
   (`toggleFavoritesFilter`), Tag-Filter (`selectTag`, `toggleTag`, `clearTags`,
   `TagFilterDialog`), Sortierung (`setSortOrder`), KI-Massenklassifikation (`classifyBatch`,
-  `BulkClassifyDialog`). Zeigt zusätzlich das für heute geplante Rezept aus dem Wochenplan an.
+  `BulkClassifyDialog`). Die frühere Karte „Heute kochen" über der Liste ist seit A12
+  entfernt.
   Das Suchfeld ist ein sichtbares `OutlinedTextField` über der `FilterBar`
   (`RecipeListScreen.kt:189`) — nicht versteckt. Gefiltert wird allerdings **im Speicher** über
   die bereits geladene Gesamtliste und nur auf `name` und `description`
@@ -49,8 +50,9 @@ Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
   (`app/src/main/kotlin/com/helga/android/ui/ai/RecipeJsonLdParser.kt`); Android-Share-Target
   nimmt URLs aus dem Browser entgegen.
 - **Historie und Feedback:** `RecipeHistoryEntity` protokolliert, was wann gekocht wurde;
-  `RecipeFeedbackEntity` hält die Bewertung je Kochvorgang. Beide speisen Statistik und
-  KI-Wochenplanung.
+  `RecipeFeedbackEntity` hielt die Daumen je Kochvorgang; seit A11 (2026-12-07) wird sie nicht
+  mehr beschrieben, bleibt aber in Room und Sync. Die Bewertung ist `RecipeEntity.rating`
+  (Sterne von Hand), sie speist Sortierung und Wochenplaner.
 
 Damit ist der gesamte Umfang der archivierten Phasen 15, 16 und 19 aus
 [`improvement_plan.md`](../../archiv/improvement_plan.md) umgesetzt.
@@ -339,7 +341,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Fähigkeit (Client müsste die Seite selbst laden), durch den serverseitigen Wild-Mode-Fix
       deckt der Server jetzt bereits den weit überwiegenden Fehlerfall ab; als Folgeaufgabe
       vermerkt statt in dieser Runde mit umgesetzt.
-- [ ] **A11** — Sterne von Hand setzen (Sterne-Interview Fragen 9–12, löst A6 ab): fünf
+- [x] **A11** — Sterne von Hand setzen (Sterne-Interview Fragen 9–12, löst A6 ab): fünf
       antippbare Sterne im Rezeptdetail unter dem Bild, immer sichtbar (auch unbewertet); erneuter
       Tipp auf den gesetzten Stern nimmt die Bewertung zurück. Der Dialog „Wie war's?" am Ende der
       Kochansicht zeigt fünf Sterne plus „Überspringen" statt 👍/👎. Daumen im Wochenplan
@@ -348,10 +350,24 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       (unbewertet = 3) statt nach Daumen-Summe (`PlanScoring.feedbackScores`). Vorhandene
       `rating`-Werte bleiben, `recipe_feedback` bleibt in Room und Sync, wird aber nicht mehr
       beschrieben — keine Room-Migration · M · Impact hoch
-- [ ] **A12** — Karte „Heute kochen" über der Rezeptliste entfernen (Sterne-Interview Frage 13):
+      **umgesetzt (2026-12-07):** neue Datei `ui/recipes/RecipeRating.kt` mit der reinen Tipp-Regel
+      `nextRating(current, tapped)` und der gemeinsamen Sternezeile `StarRatingRow` (fünf
+      48-dp-Knöpfe, `contentDescription` über `R.plurals.recipe_rating_stars`, `selected`-Semantik);
+      `RecipeRepository.setRating` (0–5, `dirty = 1`) ersetzt `recalculateRating` (entfernt, samt
+      `recipeFeedbackDao` im Konstruktor); `RecipeDetailViewModel.rate` + `RatingSection` immer
+      sichtbar mit Hinweis „Noch nicht bewertet"; `RecipeCookViewModel.confirmCooked(stars)` und
+      `CookRatingDialog` mit vorausgefüllten Sternen (ein Tipp setzt immer, „Überspringen" lässt die
+      Bewertung); Daumen im Wochenplan samt `WeekplanViewModel.setFeedback`/`feedbackForSelectedDay`
+      entfernt; `PlanScoring` ohne `feedbackScores`, `score` = Sterne − 3 (unbewertet = 3) + Favorit
+      + Bio. Tests: `RecipeRatingTest`, `RecipeRepositoryRatingTest`, `RecipeCookViewModelTest`,
+      drei neue in `WeekplanPlannerTest`. **Gerätetest steht aus** (Plan A11, Task 5, Step 6).
+- [x] **A12** — Karte „Heute kochen" über der Rezeptliste entfernen (Sterne-Interview Frage 13):
       Karte in `RecipeListScreen.kt`, `RecipeListViewModel.todayRecipe`/`TodayRecipe` und den
       String `recipes_today_cook`. Push-Erinnerung und Widget (`TodayRecipeWidget`, nutzt
       `WeekplanDao.observeTodayRecipeId`) bleiben · S · Impact mittel
+      **umgesetzt (2026-12-07):** Karte, `todayRecipe`/`TodayRecipe`, der Konstruktor-Parameter
+      `weekplanDao` im `RecipeListViewModel`, `onCookClick` an `RecipeListScreen`/`HelgaNavGraph` und
+      der String `recipes_today_cook` entfernt.
 
 Umsetzungsplan für A11 und A12 (zusammen mit wochenplan A20 und plattform A6):
 [A11-sterne-symbol-tageskarten.md](A11-sterne-symbol-tageskarten.md).

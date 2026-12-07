@@ -1,6 +1,6 @@
 # Feature: Wochenplan
 
-> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · Folgewochen-Interview erledigt (11/11) · Aufklapp-Interview erledigt (3/3) · **Aufgaben:** 1 offen (17 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-06 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt (8/8) · Vereinfachungs-Interview erledigt (12/12) · Folgewochen-Interview erledigt (11/11) · Aufklapp-Interview erledigt (3/3) · **Aufgaben:** 0 offen (18 erledigt; A7→A6 und A13→A12 zusammengelegt) · **Stand:** 2026-12-07 · **Priorität:** ⭐⭐⭐
 
 Dritter Bottom-Nav-Tab und Bindeglied zwischen Rezepten und Einkaufsliste.
 
@@ -740,18 +740,28 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       **Gerätetest steht aus** (Plan A18-A19, Task 5, Step 6; zusätzlich: eingeklappte
       Tageskarte auf einem 360-dp-Handy mit drei Knöpfen je Rezept). Server vor dem App-Update
       ausrollen, danach alle Handys zeitnah aktualisieren.
+      Seit A20 steht der Verschiebe-Knopf nur noch im aufgeklappten Tag (die zugeklappte Vorschau
+      mit Knöpfen entfiel).
       Offen aus dem Review (klein): alte App-Versionen setzen `appended_to_week` beim Sync auf
       leer zurück; „Rückgängig" während eines laufenden Syncs kann ungesendet bleiben (Dirty-Flag
       nur per Id); Nährwerte zählen nach wechselndem Zeitraum evtl. nicht gezeigte Tage; „Rückgängig"
       markiert einen Tag wieder als „Kein Kochen", auch wenn dort inzwischen ein Rezept liegt;
       „Tag hinzufügen" bricht bei zwei Knöpfen auf 360 dp um.
-- [ ] **A20** — Tage einzeln auf- und zuklappen (Aufklapp-Interview Fragen 32–34): statt eines
+- [x] **A20** — Tage einzeln auf- und zuklappen (Aufklapp-Interview Fragen 32–34): statt eines
       ausgewählten Tages eine Menge offener Tage im ViewModel (`expandedDayIds`, `toggleDay`),
       Start und Wochenwechsel = alle zu. Zugeklappt: Kopfzeile + Rezeptnamen in einer Zeile,
       leer „Noch nichts geplant"; aufgeklappt: wie heute der ausgewählte Tag, aber aus den
       Wochen-Listen (`weekRecipes`/`weekExtras`) statt `weekplanRecipes`/`weekplanExtras`.
       `DayPreviewRecipeRow` entfällt; Schloss/Tausch/Verschieben nur noch im offenen Tag.
       Die Daumen im offenen Tag entfallen mit rezepte A11 · M · Impact hoch
+      **umgesetzt (2026-12-07):** `WeekplanViewModel.expandedDayIds`/`toggleDay` ersetzen
+      `selectedDayId`/`selectDay` (Wochenwechsel, „Tag abhängen" und Löschen schließen den Tag);
+      `DayCard` mit `isExpanded`/`onToggle`: Kopfzeile ist die Tippfläche (≥ 48 dp, Klick-Label
+      „Tag aufklappen"/„Tag zuklappen"), der Pfeil sitzt neben dem Datum; zugeklappt eine
+      Namenszeile („A · B", höchstens zwei Zeilen) oder „Noch nichts geplant"; `DayPreviewRecipeRow`
+      und die Einzeltag-Abfragen `observeRecipesForDay`/`observeExtrasForDay` entfernt. Tests:
+      `WeekplanViewModelWeekTest` (zwei neue). **Gerätetest steht aus** (Plan A11, Task 5, Step 6;
+      zusätzlich: der offene Tagkopf bei 360 dp — Pfeil, vier Knöpfe und der Tagesname).
 
 Umsetzungsplan (gemeinsam mit rezepte A11/A12 und plattform A6):
 [../rezepte/A11-sterne-symbol-tageskarten.md](../rezepte/A11-sterne-symbol-tageskarten.md).

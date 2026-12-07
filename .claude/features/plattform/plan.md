@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · **Aufgaben:** 1 offen (5 erledigt) · **Stand:** 2026-12-06 · **Priorität:** ⭐
+> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · **Aufgaben:** 0 offen (6 erledigt) · **Stand:** 2026-12-07 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -36,9 +36,9 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 - **Diagnose im Debug-Build:** StrictMode und LeakCanary.
 - **CI:** Lint, Unit-Tests und APK-Bau pro Push; die Debug-APK wird als Artefakt hochgeladen.
 - **Datenschutz:** Die Room-Datenbank ist vom Android-Auto-Backup ausgenommen.
-- **App-Symbol:** Adaptives Symbol aus zwei Vektoren — grüner Hintergrund (`#2E7D32`) und weiße,
-  kantige Kochmütze (`ic_launcher_foreground.xml`, drei Rechteck-Pfade), Handy und Uhr identisch.
-  Keine einfarbige Ebene: Android 13+ kann es nicht als Themen-Symbol einfärben.
+- **App-Symbol:** Adaptives Symbol aus drei Vektoren — grüner Verlauf (`#43A047` → `#1B5E20`),
+  weißer Kochtopf mit orangem Streifen und Dampf, dazu eine einfarbige Ebene für Themen-Symbole
+  ab Android 13; `roundIcon` gesetzt; Handy und Uhr identisch (A6).
 
 ## Bekannte Lücken
 
@@ -277,10 +277,15 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Emulator, Data-Layer-Austausch, Lünette und Ongoing Activity sind daher nur kompiliert,
       nicht gelaufen.
 
-- [ ] **A6** — App-Symbol „Kochtopf mit Dampf" (Frage 18) für Handy und Uhr: neuer
+- [x] **A6** — App-Symbol „Kochtopf mit Dampf" (Frage 18) für Handy und Uhr: neuer
       Hintergrund-Vektor mit Verlauf, neuer Vordergrund-Vektor innerhalb der 66-dp-Schutzzone,
       neue einfarbige Ebene (`<monochrome>`) für Themen-Symbole ab Android 13; `ic_launcher.xml`
       und `ic_launcher_round.xml` in `app/` und `wear/` · S · Impact mittel
+      **umgesetzt (2026-12-07):** die Vektoren stammen aus dem gewählten Entwurf A (Vordergrund auf
+      88 % verkleinert, damit Griffe und Dampf in der Schutzzone liegen); beide Module bauen,
+      `lintDebug` meldet weder `MonochromeLauncherIcon` noch `UnusedResources` für das Symbol.
+      **Gerätetest steht aus** (Plan A11, Task 5, Step 6): Aussehen im Launcher, Themen-Symbol
+      ab Android 13, Symbol auf der Uhr.
 
 Umsetzungsplan (gemeinsam mit rezepte A11/A12 und wochenplan A20):
 [../rezepte/A11-sterne-symbol-tageskarten.md](../rezepte/A11-sterne-symbol-tageskarten.md).

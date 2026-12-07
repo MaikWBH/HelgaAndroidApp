@@ -1,17 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- App-Symbol (plattform A6): Kochtopf mit Dampf, auf 88 % verkleinert, damit Griffe und Dampf in der 66-dp-Schutzzone liegen -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Stilisierter Kochhut als Helga-Icon -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,28 C40,28 30,36 30,46 L30,52 L78,52 L78,46 C78,36 68,28 54,28 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M26,54 L82,54 L82,62 C82,64 80,66 78,66 L30,66 C28,66 26,64 26,62 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36,66 L72,66 Q74,66 74,68 L74,80 Q74,82 72,82 L36,82 Q34,82 34,80 L34,68 Q34,66 36,66 Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.88"
+        android:scaleY="0.88">
+        <!-- Schatten -->
+        <path
+            android:fillColor="#590E3B12"
+            android:pathData="M30,80 a24,2.6 0 1,0 48,0 a24,2.6 0 1,0 -48,0 Z" />
+        <!-- Dampf -->
+        <path
+            android:pathData="M44,42 C40,37 48,34 44,29 M54,42 C50,36 58,33 54,26 M64,42 C60,37 68,34 64,29"
+            android:strokeColor="#EBFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.4" />
+        <!-- Topf, Deckel, Griffe -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M31,52 H77 V68 A10,10 0 0 1 67,78 H41 A10,10 0 0 1 31,68 Z M30,47 H78 A3,3 0 0 1 78,53 H30 A3,3 0 0 1 30,47 Z M24,56 H31 V61 H24 A2.5,2.5 0 0 1 24,56 Z M77,56 H84 A2.5,2.5 0 0 1 84,61 H77 Z" />
+        <!-- Streifen -->
+        <path
+            android:fillColor="#FFFF8F00"
+            android:pathData="M31,58 H77 V63 H31 Z" />
+    </group>
 </vector>
