@@ -762,6 +762,15 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       und die Einzeltag-Abfragen `observeRecipesForDay`/`observeExtrasForDay` entfernt. Tests:
       `WeekplanViewModelWeekTest` (zwei neue). **Gerätetest steht aus** (Plan A11, Task 5, Step 6;
       zusätzlich: der offene Tagkopf bei 360 dp — Pfeil, vier Knöpfe und der Tagesname).
+      Abschluss-Review (2026-12-07): `WeekplanViewModel.updateNote` schreibt nur noch bei geänderter
+      Notiz — offene Tage speichern beim Zuklappen, Wegscrollen und Wochenwechsel, und das bumpte
+      `updatedAt`/`dirty` auch ohne Änderung und überschrieb beim Sync fremde Änderungen am Tag
+      (Test `saving an unchanged note does not touch the day`); das Feld merkt sich seinen
+      Ausgangsstand (`savedNote`) und schreibt nur Eingaben des Nutzers; „Noch nichts geplant"
+      erscheint nicht mehr bei einem Tag mit Extras oder Notiz.
+      Offen aus dem Review (klein): `DayCard` bekommt `recipeCount`/`extraCount`, benutzt sie nicht;
+      der Abstand der Namenszeile ist 4 dp statt der geplanten 6 dp; `prevWeek`/`goToCurrentWeek`
+      sind für `expandedDayIds` ungetestet.
 
 Umsetzungsplan (gemeinsam mit rezepte A11/A12 und plattform A6):
 [../rezepte/A11-sterne-symbol-tageskarten.md](../rezepte/A11-sterne-symbol-tageskarten.md).

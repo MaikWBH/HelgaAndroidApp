@@ -144,4 +144,16 @@ class WeekplanViewModelWeekTest {
         viewModel.deleteDay("o6")
         assertEquals(emptySet<String>(), viewModel.expandedDayIds.value)
     }
+
+    @Test
+    fun `saving an unchanged note does not touch the day`() = runTest {
+        viewModel.days.test {
+            awaitMatching { it.size == own.size }
+            viewModel.updateNote("o1", own[1].note)
+            viewModel.updateNote("o2", "Essen bei Oma")
+            cancelAndIgnoreRemainingEvents()
+        }
+        coVerify(exactly = 0) { repository.updateNote("o1", any()) }
+        coVerify { repository.updateNote("o2", "Essen bei Oma") }
+    }
 }

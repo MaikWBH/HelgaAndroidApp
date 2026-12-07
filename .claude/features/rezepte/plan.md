@@ -361,6 +361,10 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       entfernt; `PlanScoring` ohne `feedbackScores`, `score` = Sterne − 3 (unbewertet = 3) + Favorit
       + Bio. Tests: `RecipeRatingTest`, `RecipeRepositoryRatingTest`, `RecipeCookViewModelTest`,
       drei neue in `WeekplanPlannerTest`. **Gerätetest steht aus** (Plan A11, Task 5, Step 6).
+      Offen aus dem Review (klein): `RecipeDetailViewModel.rate` liest die Sterne aus dem
+      UI-Zustand — zwei sehr schnelle Tipps rechnen beide mit dem alten Wert (4, 4 statt 4, 0);
+      `rate` und die Dialog-Regel „Tipp setzt immer" (Screen) haben keinen eigenen Test; ungenutzter
+      Import `layout.width` in `RecipeListScreen`.
 - [x] **A12** — Karte „Heute kochen" über der Rezeptliste entfernen (Sterne-Interview Frage 13):
       Karte in `RecipeListScreen.kt`, `RecipeListViewModel.todayRecipe`/`TodayRecipe` und den
       String `recipes_today_cook`. Push-Erinnerung und Widget (`TodayRecipeWidget`, nutzt

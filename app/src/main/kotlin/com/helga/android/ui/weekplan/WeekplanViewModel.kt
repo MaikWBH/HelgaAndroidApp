@@ -283,7 +283,13 @@ class WeekplanViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Speichert die Notiz eines Tages — aber nur, wenn sie sich ändert: Der Tag wird sonst mit
+     * neuem `updatedAt` und `dirty = 1` markiert und überschreibt beim Sync per LWW fremde
+     * Änderungen am selben Tag (Review A11/A20: offene Tage speichern beim Schließen und Wegscrollen).
+     */
     fun updateNote(dayId: String, note: String) {
+        if (days.value.find { it.id == dayId }?.note == note) return
         viewModelScope.launch {
             repository.updateNote(dayId, note)
             syncScheduler.triggerOneShot()

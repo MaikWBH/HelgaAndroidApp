@@ -628,9 +628,12 @@ private fun DayCard(
                 }
 
                 var noteText by remember(day.id) { mutableStateOf(day.note) }
+                // Stand, den das Feld zuletzt geladen oder gespeichert hat: nur Eingaben des Nutzers
+                // schreiben, nicht der Zustand, der beim Zuklappen oder Wegscrollen noch alt sein kann
+                var savedNote by remember(day.id) { mutableStateOf(day.note) }
 
                 DisposableEffect(day.id) {
-                    onDispose { onNoteChange(noteText) }
+                    onDispose { if (noteText != savedNote) onNoteChange(noteText) }
                 }
 
                 var extraInput by remember { mutableStateOf("") }
@@ -653,7 +656,7 @@ private fun DayCard(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(
-                        onDone = { onNoteChange(noteText) }
+                        onDone = { onNoteChange(noteText); savedNote = noteText }
                     ),
                 )
 
@@ -764,7 +767,7 @@ private fun DayCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                } else if (day.isSkipped == 0) {
+                } else if (day.isSkipped == 0 && weekplanExtras.isEmpty() && day.note.isBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.weekplan_day_nothing_planned),
