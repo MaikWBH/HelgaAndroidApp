@@ -84,7 +84,6 @@ fun RecipeListScreen(
     onImportClick: () -> Unit,
     onAiGenerateClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onCookClick: (recipeId: String) -> Unit,
     bottomPadding: Dp = 0.dp,
     viewModel: RecipeListViewModel = hiltViewModel(),
 ) {
@@ -96,7 +95,6 @@ fun RecipeListScreen(
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val showFavoritesOnly by viewModel.showFavoritesOnly.collectAsStateWithLifecycle()
-    val todayRecipe by viewModel.todayRecipe.collectAsStateWithLifecycle()
     val unclassifiedCount by viewModel.unclassifiedCount.collectAsStateWithLifecycle()
     val unclassifiedRecipes by viewModel.unclassifiedRecipes.collectAsStateWithLifecycle()
 
@@ -215,36 +213,6 @@ fun RecipeListScreen(
                 onToggleFavorites = viewModel::toggleFavoritesFilter,
                 onClearFilter = { viewModel.clearTags(); if (showFavoritesOnly) viewModel.toggleFavoritesFilter() },
             )
-            val recipe = todayRecipe
-            if (recipe != null) {
-                Card(
-                    onClick = { onCookClick(recipe.recipeId) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("🍳", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.recipes_today_cook),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = recipe.recipeName,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
-            }
             if (recipes.isEmpty()) {
                 EmptyState(modifier = Modifier.weight(1f))
             } else {

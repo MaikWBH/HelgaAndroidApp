@@ -166,7 +166,6 @@ fun HelgaNavGraph(preferences: AppPreferences, initialImportUrl: String? = null)
                         onImportClick = { navController.navigate(ROUTE_RECIPE_URL_IMPORT) },
                         onAiGenerateClick = { navController.navigate(ROUTE_AI_GENERATE) },
                         onSettingsClick = { navController.navigate(ROUTE_SETTINGS) },
-                        onCookClick = { id -> navController.navigate(recipeCookRoute(id)) },
                         bottomPadding = padding.calculateBottomPadding(),
                     )
                 }

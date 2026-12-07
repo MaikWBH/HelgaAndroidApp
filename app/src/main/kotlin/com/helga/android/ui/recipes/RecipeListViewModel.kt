@@ -2,7 +2,6 @@ package com.helga.android.ui.recipes
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.helga.android.data.local.dao.WeekplanDao
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.local.entity.TagEntity
 import com.helga.android.data.preferences.AppPreferences
@@ -25,8 +24,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 enum class SortOrder { NAME, RATING, UPDATED }
@@ -34,7 +31,6 @@ enum class SortOrder { NAME, RATING, UPDATED }
 @HiltViewModel
 class RecipeListViewModel @Inject constructor(
     private val repository: RecipeRepository,
-    private val weekplanDao: WeekplanDao,
     syncStatusHolder: SyncStatusHolder,
     private val syncScheduler: SyncScheduler,
     private val apiFactory: SyncApiFactory,
@@ -87,19 +83,6 @@ class RecipeListViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val syncStatus: StateFlow<SyncStatus> = syncStatusHolder.status
-
-    private val todayDate = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-
-    data class TodayRecipe(val recipeId: String, val recipeName: String)
-
-    val todayRecipe: StateFlow<TodayRecipe?> = weekplanDao.observeTodayRecipeId(todayDate)
-        .flatMapLatest { recipeId ->
-            if (recipeId == null) flowOf(null)
-            else repository.observeAll().map { all ->
-                all.find { it.id == recipeId }?.let { TodayRecipe(it.id, it.name.ifBlank { it.slug }) }
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun toggleTag(tag: String) {
         selectedTags.value = selectedTags.value.let { current ->
