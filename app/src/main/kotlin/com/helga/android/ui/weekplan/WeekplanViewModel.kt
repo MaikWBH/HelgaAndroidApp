@@ -3,7 +3,6 @@ package com.helga.android.ui.weekplan
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.helga.android.data.local.entity.RecipeEntity
-import com.helga.android.data.local.entity.RecipeFeedbackEntity
 import com.helga.android.data.local.entity.RecipeHistoryEntity
 import com.helga.android.data.local.entity.ShoppingListEntity
 import com.helga.android.data.local.entity.WeekplanConstraintsEntity
@@ -17,8 +16,6 @@ import com.helga.android.data.model.WeekplanExportItem
 import com.helga.android.data.model.WeekplanNutrition
 import com.helga.android.data.model.WeekplanUndo
 import com.helga.android.data.local.dao.RecipeDao
-import com.helga.android.data.repository.RecipeRepository
-import com.helga.android.data.local.dao.RecipeFeedbackDao
 import com.helga.android.data.local.dao.RecipeHistoryDao
 import com.helga.android.data.local.dao.ShoppingDao
 import com.helga.android.data.local.dao.WeekplanConstraintsDao
@@ -86,9 +83,7 @@ sealed interface WeekplanEvent {
 class WeekplanViewModel @Inject constructor(
     private val repository: WeekplanRepository,
     private val recipeDao: RecipeDao,
-    private val recipeRepository: RecipeRepository,
     private val recipeHistoryDao: RecipeHistoryDao,
-    private val recipeFeedbackDao: RecipeFeedbackDao,
     private val shoppingDao: ShoppingDao,
     private val weekplanDao: WeekplanDao,
     private val weekplanSettingsDao: WeekplanSettingsDao,
@@ -249,15 +244,6 @@ class WeekplanViewModel @Inject constructor(
     val planPreview: StateFlow<PlanPreview> = combine(days, weekRecipes) { dayList, recipesByDay ->
         planPreview(dayList, recipesByDay)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanPreview())
-
-    val feedbackForSelectedDay: StateFlow<Map<String, Int>> = _selectedDayId
-        .flatMapLatest { dayId ->
-            val planDate = days.value.find { it.id == dayId }?.planDate
-            if (planDate == null) flowOf(emptyMap())
-            else recipeFeedbackDao.observeForDate(planDate)
-                .map { list -> list.associate { it.recipeId to it.liked } }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun selectDay(id: String) {
         _selectedDayId.value = id
@@ -424,28 +410,6 @@ class WeekplanViewModel @Inject constructor(
         }
     }
 
-    fun setFeedback(recipeId: String, planDate: String, liked: Int) {
-        viewModelScope.launch {
-            val existing = recipeFeedbackDao.findByRecipeAndDate(recipeId, planDate)
-            val newLiked = if (existing?.liked == liked) 0 else liked
-            val entity = existing?.copy(
-                liked = newLiked,
-                updatedAt = System.currentTimeMillis(),
-                dirty = 1,
-            ) ?: RecipeFeedbackEntity(
-                id = java.util.UUID.randomUUID().toString(),
-                recipeId = recipeId,
-                plannedDate = planDate,
-                liked = newLiked,
-                updatedAt = System.currentTimeMillis(),
-                dirty = 1,
-            )
-            recipeFeedbackDao.upsert(entity)
-            recipeRepository.recalculateRating(recipeId)
-            syncScheduler.triggerOneShot()
-        }
-    }
-
     fun addRecipe(dayId: String, recipeId: String) {
         viewModelScope.launch {
             repository.addRecipe(dayId, recipeId)
@@ -560,9 +524,6 @@ class WeekplanViewModel @Inject constructor(
     }
 
     private suspend fun planScoring(c: WeekplanConstraintsEntity): PlanScoring = PlanScoring(
-        feedbackScores = recipeFeedbackDao.getAll()
-            .groupBy { it.recipeId }
-            .mapValues { (_, entries) -> entries.sumOf { it.liked } },
         organicIds = if (c.preferOrganic == 1) recipeDao.recipeIdsWithOrganicTag().toSet() else emptySet(),
     )
 

@@ -32,8 +32,8 @@ class WeekplanPlannerTest {
     private fun entry(id: String, dayId: String, recipeId: String = "r-$id", locked: Int = 0, mealSlot: String = "") =
         WeekplanRecipeEntity(id = id, weekplanDayId = dayId, recipeId = recipeId, isLocked = locked, mealSlot = mealSlot)
 
-    private fun recipe(id: String, protein: String = "", effort: String = "", favorite: Int = 0) =
-        RecipeEntity(id = id, proteinType = protein, effort = effort, isFavorite = favorite)
+    private fun recipe(id: String, protein: String = "", effort: String = "", favorite: Int = 0, rating: Int = 0) =
+        RecipeEntity(id = id, proteinType = protein, effort = effort, isFavorite = favorite, rating = rating)
 
     private fun pool(prefix: String, protein: String, count: Int) = (1..count).map { recipe("$prefix$it", protein) }
 
@@ -169,12 +169,31 @@ class WeekplanPlannerTest {
     }
 
     @Test
-    fun `feedback and organic scoring rank recipes before the random pick`() {
-        val pool = pool("o", "", 5)
-        val scoring = PlanScoring(feedbackScores = mapOf("o4" to 3), organicIds = setOf("o5"))
+    fun `stars and organic scoring rank recipes before the random pick`() {
+        val pool = pool("o", "", 5).map { if (it.id == "o4") it.copy(rating = 5) else it }
+        val scoring = PlanScoring(organicIds = setOf("o5"))
         repeat(10) { seed ->
             val plan = planWeek(week.take(1), pool, emptyList(), openRules, scoring, Random(seed))
             assertTrue(plan.single().recipeId in setOf("o4", "o5"))
+        }
+    }
+
+    @Test
+    fun `more stars rank first`() {
+        val pool = listOf(recipe("five", rating = 5), recipe("four", rating = 4), recipe("u"),
+            recipe("two", rating = 2), recipe("one", rating = 1))
+        repeat(20) { seed ->
+            val plan = planWeek(week.take(1), pool, emptyList(), openRules, PlanScoring(), Random(seed))
+            assertTrue(plan.single().recipeId in setOf("five", "four"))
+        }
+    }
+
+    @Test
+    fun `unrated recipes count as three stars`() {
+        val pool = listOf(recipe("two", rating = 2), recipe("u"), recipe("one", rating = 1))
+        repeat(20) { seed ->
+            val plan = planWeek(week.take(1), pool, emptyList(), openRules, PlanScoring(), Random(seed))
+            assertEquals("u", plan.single().recipeId)
         }
     }
 

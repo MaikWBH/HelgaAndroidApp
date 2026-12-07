@@ -63,9 +63,7 @@ class WeekplanViewModelWeekTest {
         viewModel = WeekplanViewModel(
             repository = repository,
             recipeDao = recipeDao,
-            recipeRepository = mockk(relaxed = true),
             recipeHistoryDao = mockk(relaxed = true),
-            recipeFeedbackDao = mockk(relaxed = true),
             shoppingDao = mockk(relaxed = true),
             weekplanDao = weekplanDao,
             weekplanSettingsDao = mockk(relaxed = true),

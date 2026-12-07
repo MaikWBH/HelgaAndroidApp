@@ -149,7 +149,6 @@ fun WeekplanScreen(
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val weekOffset by viewModel.weekOffset.collectAsStateWithLifecycle()
     val weekLabel by viewModel.weekLabel.collectAsStateWithLifecycle()
-    val feedbackMap by viewModel.feedbackForSelectedDay.collectAsStateWithLifecycle()
     val weekBalance by viewModel.weekBalance.collectAsStateWithLifecycle()
     val weekNutrition by viewModel.weekNutrition.collectAsStateWithLifecycle()
     val userAllergies by viewModel.userAllergies.collectAsStateWithLifecycle()
@@ -412,8 +411,6 @@ fun WeekplanScreen(
                         onToggleRecipeLock = viewModel::toggleRecipeLock,
                         onSwapRecipe = viewModel::swapRecipe,
                         onMoveRecipe = { entry -> viewModel.moveToNextWeek(entry, day.planDate) },
-                        feedbackMap = feedbackMap,
-                        onFeedback = { recipeId, liked -> viewModel.setFeedback(recipeId, day.planDate, liked) },
                         onSetMealSlot = viewModel::setMealSlot,
                         onToggleMarker = { markerId -> viewModel.toggleMarkerOnDay(day.id, markerId) },
                     )
@@ -483,8 +480,6 @@ private fun DayCard(
     onToggleRecipeLock: (WeekplanRecipeEntity) -> Unit,
     onSwapRecipe: (WeekplanRecipeEntity) -> Unit,
     onMoveRecipe: (WeekplanRecipeEntity) -> Unit,
-    feedbackMap: Map<String, Int>,
-    onFeedback: (recipeId: String, liked: Int) -> Unit,
     onSetMealSlot: (WeekplanRecipeEntity, String) -> Unit,
     onToggleMarker: (markerId: String) -> Unit,
 ) {
@@ -598,7 +593,6 @@ private fun DayCard(
                     RecipeItemRow(
                         name = recipe?.name?.ifBlank { recipe.slug } ?: entry.recipeId,
                         imageUrl = imageUrl,
-                        liked = feedbackMap[entry.recipeId] ?: 0,
                         mealSlot = entry.mealSlot,
                         locked = entry.isLocked == 1,
                         onNavigate = { onNavigateToRecipe(entry.recipeId) },
@@ -606,8 +600,6 @@ private fun DayCard(
                         onSwap = { onSwapRecipe(entry) },
                         onMoveToNextWeek = { onMoveRecipe(entry) },
                         onRemove = { onRemoveRecipe(entry) },
-                        onThumbUp = { onFeedback(entry.recipeId, 1) },
-                        onThumbDown = { onFeedback(entry.recipeId, -1) },
                         onMealSlotChange = { onSetMealSlot(entry, it) },
                     )
                 }
@@ -854,7 +846,6 @@ private fun MealSlotBadge(mealSlot: String, onMealSlotChange: ((String) -> Unit)
 private fun RecipeItemRow(
     name: String,
     imageUrl: String?,
-    liked: Int,
     mealSlot: String,
     locked: Boolean,
     onNavigate: () -> Unit,
@@ -862,8 +853,6 @@ private fun RecipeItemRow(
     onSwap: () -> Unit,
     onMoveToNextWeek: () -> Unit,
     onRemove: () -> Unit,
-    onThumbUp: () -> Unit,
-    onThumbDown: () -> Unit,
     onMealSlotChange: (String) -> Unit,
 ) {
     Row(
@@ -912,27 +901,9 @@ private fun RecipeItemRow(
                 style = MaterialTheme.typography.bodyMedium,
             )
             MealSlotBadge(mealSlot = mealSlot, onMealSlotChange = onMealSlotChange)
-            // Vier 48-dp-Knöpfe passen auf schmalen Handys (360 dp) nicht in eine Zeile:
-            // umbrechen statt den Tausch-Knopf zu quetschen (Review A17)
+            // Die 48-dp-Knöpfe sollen auf schmalen Handys (360 dp) umbrechen statt den
+            // Tausch-Knopf zu quetschen (Review A17)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(
-                    onClick = onThumbUp,
-                ) {
-                    Text(
-                        text = "👍",
-                        color = if (liked == 1) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                    )
-                }
-                IconButton(
-                    onClick = onThumbDown,
-                ) {
-                    Text(
-                        text = "👎",
-                        color = if (liked == -1) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                    )
-                }
                 RecipePlanActions(
                     locked = locked,
                     onToggleLock = onToggleLock,

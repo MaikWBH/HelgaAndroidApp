@@ -13,7 +13,6 @@ class RecipeRepositoryRatingTest {
     private val recipeDao = mockk<RecipeDao>(relaxed = true)
     private val repository = RecipeRepository(
         recipeDao = recipeDao,
-        recipeFeedbackDao = mockk(relaxed = true),
         shoppingRepository = mockk(relaxed = true),
     )
 

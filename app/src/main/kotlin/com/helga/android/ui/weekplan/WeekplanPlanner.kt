@@ -131,9 +131,8 @@ data class PlanRules(
 fun WeekplanConstraintsEntity.toPlanRules(): PlanRules =
     PlanRules(maxMeat = maxMeatPerWeek, maxFish = maxFishPerWeek, minVeg = minVegetarianPerWeek)
 
-/** Vorlieben fürs Ranking: Feedback-Summe je Rezept, Favorit (+2), Bio-Tag (+1). */
+/** Vorlieben fürs Ranking: Sterne (unbewertet = 3, also −2 … +2), Favorit (+2), Bio-Tag (+1). */
 data class PlanScoring(
-    val feedbackScores: Map<String, Int> = emptyMap(),
     val organicIds: Set<String> = emptySet(),
 )
 
@@ -225,7 +224,7 @@ internal fun allowedCategories(
 }
 
 private fun score(recipe: RecipeEntity, scoring: PlanScoring): Int =
-    (scoring.feedbackScores[recipe.id] ?: 0) +
+    ((recipe.rating.takeIf { it in 1..5 } ?: 3) - 3) +
         (if (recipe.isFavorite == 1) 2 else 0) +
         (if (recipe.id in scoring.organicIds) 1 else 0)
 
