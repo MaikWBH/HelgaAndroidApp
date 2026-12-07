@@ -161,15 +161,15 @@ fun RecipeCookScreen(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val onStartTimer: (DetectedTimer) -> Unit = { timer -> viewModel.startTimer(timer.label, timer.totalSeconds) }
 
-    fun finish(liked: Int) {
-        viewModel.confirmCooked(liked)
+    fun finish(stars: Int) {
+        viewModel.confirmCooked(stars)
         onBack()
     }
 
     if (showRatingPrompt) {
         CookRatingDialog(
-            onLike = { finish(1) },
-            onDislike = { finish(-1) },
+            currentRating = uiState.recipe?.rating ?: 0,
+            onRate = { finish(it) },
             onSkip = { finish(0) },
         )
     }
@@ -711,30 +711,22 @@ private fun CookFocusView(
 }
 
 /**
- * "Wie war's?" — der einzige Bewertungs-Einstieg neben dem Wochenplan-Tageskärtchen
- * (rezepte A6). Schreibt direkt in [com.helga.android.data.local.entity.RecipeFeedbackEntity],
- * aus dem die Sterne-Anzeige im Rezeptdetail abgeleitet wird.
+ * „Wie war's?" nach dem Kochen (rezepte A11): fünf Sterne setzen die Bewertung des Rezepts, die
+ * aktuellen Sterne sind vorausgefüllt. Ein Tipp setzt immer — auch dieselbe Zahl; „Überspringen"
+ * und Wegtippen lassen die Bewertung, wie sie ist.
  */
 @Composable
 private fun CookRatingDialog(
-    onLike: () -> Unit,
-    onDislike: () -> Unit,
+    currentRating: Int,
+    onRate: (Int) -> Unit,
     onSkip: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onSkip,
         title = { Text(stringResource(R.string.cook_rating_title)) },
         text = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-            ) {
-                IconButton(onClick = onLike, modifier = Modifier.size(56.dp)) {
-                    Text(text = "👍", fontSize = 32.sp)
-                }
-                IconButton(onClick = onDislike, modifier = Modifier.size(56.dp)) {
-                    Text(text = "👎", fontSize = 32.sp)
-                }
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                StarRatingRow(rating = currentRating, onRate = onRate)
             }
         },
         confirmButton = {},

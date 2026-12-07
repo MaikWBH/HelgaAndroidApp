@@ -38,7 +38,11 @@
     <!-- Rezept-Detail -->
     <string name="recipe_actions">Aktionen</string>
     <string name="recipe_detail_back">Zurück</string>
-    <string name="recipe_rating_derived_hint">Ergibt sich aus deiner Bewertung beim Kochen</string>
+    <string name="recipe_rating_none">Noch nicht bewertet</string>
+    <plurals name="recipe_rating_stars">
+        <item quantity="one">%d Stern</item>
+        <item quantity="other">%d Sterne</item>
+    </plurals>
     <string name="recipe_detail_ingredients">Zutaten</string>
     <string name="recipe_detail_instructions">Zubereitung</string>
     <string name="recipe_detail_yield">Portionen</string>

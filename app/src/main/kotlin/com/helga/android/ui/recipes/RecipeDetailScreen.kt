@@ -356,9 +356,7 @@ fun RecipeDetailScreen(
                         serverUrl = serverUrl,
                     )
                 }
-                if (recipe.rating > 0) {
-                    item { RatingSection(rating = recipe.rating) }
-                }
+                item { RatingSection(rating = recipe.rating, onRate = viewModel::rate) }
                 if (uiState.tags.isNotEmpty()) {
                     item { TagsSection(tags = uiState.tags) }
                 }
@@ -458,35 +456,24 @@ private fun HeroImage(
 }
 
 /**
- * Rein lesend — die Bewertung wird ausschließlich aus dem Kochfeedback abgeleitet
- * (rezepte A6, siehe [RecipeRepository.recalculateRating]), nicht mehr hier frei gesetzt.
+ * Sterne von Hand setzen (rezepte A11); ein Tipp auf den gesetzten Stern nimmt die Bewertung zurück.
  */
 @Composable
-private fun RatingSection(rating: Int) {
+private fun RatingSection(rating: Int, onRate: (Int) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for (i in 1..5) {
-                Icon(
-                    imageVector = if (i <= rating) Icons.Filled.Star else Icons.Outlined.Star,
-                    contentDescription = null,
-                    tint = if (i <= rating) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
+        StarRatingRow(rating = rating, onRate = onRate)
+        if (rating == 0) {
+            Text(
+                text = stringResource(R.string.recipe_rating_none),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
         }
-        Text(
-            text = stringResource(R.string.recipe_rating_derived_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

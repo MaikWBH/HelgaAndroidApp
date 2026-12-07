@@ -60,6 +60,11 @@ class RecipeRepository @Inject constructor(
         recipeDao.updateRating(recipeId, rating, System.currentTimeMillis())
     }
 
+    /** Sterne von Hand (rezepte A11): 0 = unbewertet, 1–5 Sterne; lokale Änderung mit `dirty = 1`. */
+    suspend fun setRating(recipeId: String, rating: Int) {
+        recipeDao.updateRating(recipeId, rating.coerceIn(0, 5), System.currentTimeMillis())
+    }
+
     suspend fun updatePersonalNotes(id: String, notes: String) {
         recipeDao.updatePersonalNotes(id, notes, System.currentTimeMillis())
     }

@@ -160,6 +160,15 @@ class RecipeDetailViewModel @Inject constructor(
         }
     }
 
+    /** Sterne im Rezeptdetail (rezepte A11): ein Tipp auf den gesetzten Stern nimmt die Bewertung zurück. */
+    fun rate(star: Int) {
+        val recipe = uiState.value.recipe ?: return
+        viewModelScope.launch {
+            repository.setRating(recipe.id, nextRating(recipe.rating, star))
+            syncScheduler.triggerOneShot()
+        }
+    }
+
     fun deleteRecipe(onDeleted: () -> Unit) {
         viewModelScope.launch {
             val recipe = repository.findById(recipeId) ?: return@launch
