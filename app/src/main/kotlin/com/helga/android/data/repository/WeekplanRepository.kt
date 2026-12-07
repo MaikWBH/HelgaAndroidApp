@@ -30,12 +30,6 @@ class WeekplanRepository @Inject constructor(
     fun observeDaysBetween(startDate: String, endDate: String): Flow<List<WeekplanDayEntity>> =
         weekplanDao.observeDaysBetween(startDate, endDate)
 
-    fun observeRecipesForDay(dayId: String): Flow<List<WeekplanRecipeEntity>> =
-        weekplanDao.observeRecipesForDay(dayId)
-
-    fun observeExtrasForDay(dayId: String): Flow<List<WeekplanExtraEntity>> =
-        weekplanDao.observeExtrasForDay(dayId)
-
     suspend fun getOrCreateDay(planDate: String): WeekplanDayEntity {
         val existing = weekplanDao.findDayByDate(planDate)
         if (existing != null) return existing

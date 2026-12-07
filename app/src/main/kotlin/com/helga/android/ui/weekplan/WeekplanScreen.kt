@@ -132,13 +132,11 @@ fun WeekplanScreen(
     viewModel: WeekplanViewModel = hiltViewModel(),
 ) {
     val days by viewModel.days.collectAsStateWithLifecycle()
-    val weekplanRecipes by viewModel.weekplanRecipes.collectAsStateWithLifecycle()
-    val weekplanExtras by viewModel.weekplanExtras.collectAsStateWithLifecycle()
     val allRecipes by viewModel.allRecipes.collectAsStateWithLifecycle()
     val shoppingLists by viewModel.shoppingLists.collectAsStateWithLifecycle()
     val defaultShoppingListId by viewModel.defaultShoppingListId.collectAsStateWithLifecycle()
     val exportPreview by viewModel.exportPreview.collectAsStateWithLifecycle()
-    val selectedDayId by viewModel.selectedDayId.collectAsStateWithLifecycle()
+    val expandedDayIds by viewModel.expandedDayIds.collectAsStateWithLifecycle()
     val daySummaries by viewModel.daySummaries.collectAsStateWithLifecycle()
     val weekRecipes by viewModel.weekRecipes.collectAsStateWithLifecycle()
     val weekExtras by viewModel.weekExtras.collectAsStateWithLifecycle()
@@ -373,24 +371,20 @@ fun WeekplanScreen(
                     }
                 }
                 items(days, key = { it.id }) { day ->
-                    val isSelected = day.id == selectedDayId
-                    // Im ausgewählten Zustand die live editierbaren Listen, sonst die Wochen-Übersicht
-                    val dayRecipes = if (isSelected) weekplanRecipes else (weekRecipes[day.id] ?: emptyList())
-                    val dayExtras = if (isSelected) weekplanExtras else (weekExtras[day.id] ?: emptyList())
                     val summary = daySummaries[day.id]
 
                     DayCard(
                         day = day,
-                        isSelected = isSelected,
-                        weekplanRecipes = dayRecipes,
-                        weekplanExtras = dayExtras,
+                        isExpanded = day.id in expandedDayIds,
+                        weekplanRecipes = weekRecipes[day.id] ?: emptyList(),
+                        weekplanExtras = weekExtras[day.id] ?: emptyList(),
                         dayMarkers = weekMarkers[day.id] ?: emptyList(),
                         allMarkers = allMarkers,
                         recipeCount = summary?.recipeCount ?: 0,
                         extraCount = summary?.extraCount ?: 0,
                         recipeById = recipeById,
                         serverUrl = serverUrl,
-                        onSelect = { viewModel.selectDay(day.id) },
+                        onToggle = { viewModel.toggleDay(day.id) },
                         onNoteChange = { note -> viewModel.updateNote(day.id, note) },
                         onAddRecipe = { onAddRecipeForDay(day.id) },
                         onRemoveRecipe = viewModel::removeRecipe,
@@ -456,7 +450,7 @@ fun WeekplanScreen(
 @Composable
 private fun DayCard(
     day: WeekplanDayEntity,
-    isSelected: Boolean,
+    isExpanded: Boolean,
     weekplanRecipes: List<WeekplanRecipeEntity>,
     weekplanExtras: List<WeekplanExtraEntity>,
     dayMarkers: List<WeekplanDayMarkerEntity>,
@@ -465,7 +459,7 @@ private fun DayCard(
     extraCount: Int,
     recipeById: (String) -> RecipeEntity?,
     serverUrl: String,
-    onSelect: () -> Unit,
+    onToggle: () -> Unit,
     onNoteChange: (String) -> Unit,
     onAddRecipe: () -> Unit,
     onRemoveRecipe: (WeekplanRecipeEntity) -> Unit,
@@ -495,15 +489,22 @@ private fun DayCard(
     }
 
     Card(
-        onClick = onSelect,
         modifier = Modifier.fillMaxWidth(),
-        colors = if (isSelected) CardDefaults.cardColors(
+        colors = if (isExpanded) CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
         ) else CardDefaults.cardColors(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(
+                        onClickLabel = stringResource(
+                            if (isExpanded) R.string.weekplan_day_collapse else R.string.weekplan_day_expand,
+                        ),
+                        onClick = onToggle,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -526,11 +527,22 @@ private fun DayCard(
                             )
                         }
                     }
-                    if (dateLabel.isNotBlank()) {
-                        Text(
-                            text = dateLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Der Pfeil sitzt neben dem Datum statt ganz rechts: bei 360 dp bleiben neben den
+                    // vier 48-dp-Knöpfen des offenen Tages nur ~112 dp für den Namen (wochenplan A20)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (dateLabel.isNotBlank()) {
+                            Text(
+                                text = dateLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (dayMarkers.isNotEmpty()) {
@@ -541,7 +553,7 @@ private fun DayCard(
                         }
                     }
                 }
-                if (isSelected) {
+                if (isExpanded) {
                     IconButton(onClick = onToggleQuick) {
                         Text(
                             text = "⚡",
@@ -573,7 +585,7 @@ private fun DayCard(
                 }
             }
 
-            if (isSelected) {
+            if (isExpanded) {
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
@@ -739,55 +751,26 @@ private fun DayCard(
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.weekplan_add_recipe))
                 }
-            } else if (weekplanRecipes.isNotEmpty() || weekplanExtras.isNotEmpty() || day.note.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-
-                weekplanRecipes.forEach { entry ->
-                    val recipe = recipeById(entry.recipeId)
-                    val imageUrl = remember(recipe?.localImageUri, recipe?.imagePath, serverUrl) {
-                        val localUri = recipe?.localImageUri.orEmpty()
-                        val path = recipe?.imagePath.orEmpty()
-                        when {
-                            localUri.isNotBlank() -> localUri
-                            path.isNotBlank() && serverUrl.isNotBlank() ->
-                                ImageUrls.serverImageUrl(serverUrl, path)
-                            else -> null
-                        }
-                    }
-                    DayPreviewRecipeRow(
-                        name = recipe?.name?.ifBlank { recipe.slug } ?: entry.recipeId,
-                        imageUrl = imageUrl,
-                        mealSlot = entry.mealSlot,
-                        locked = entry.isLocked == 1,
-                        onNavigate = { onNavigateToRecipe(entry.recipeId) },
-                        onToggleLock = { onToggleRecipeLock(entry) },
-                        onSwap = { onSwapRecipe(entry) },
-                        onMoveToNextWeek = { onMoveRecipe(entry) },
-                    )
+            } else {
+                // Zugeklappt (wochenplan A20): nur die Rezeptnamen in einer Zeile, ohne Bild und Knöpfe
+                val names = weekplanRecipes.joinToString(" · ") { entry ->
+                    recipeById(entry.recipeId)?.let { recipe -> recipe.name.ifBlank { recipe.slug } } ?: entry.recipeId
                 }
-
-                weekplanExtras.forEach { extra ->
+                if (names.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "– ${extra.itemText}",
+                        text = names,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (day.isSkipped == 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.weekplan_day_nothing_planned),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 1.dp),
                     )
-                }
-
-                if (day.note.isNotBlank()) {
-                    Row(
-                        modifier = Modifier.padding(top = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text("📝", style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            text = day.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
         }
@@ -919,79 +902,6 @@ private fun RecipeItemRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-@Composable
-private fun DayPreviewRecipeRow(
-    name: String,
-    imageUrl: String?,
-    mealSlot: String,
-    locked: Boolean,
-    onNavigate: () -> Unit,
-    onToggleLock: () -> Unit,
-    onSwap: () -> Unit,
-    onMoveToNextWeek: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onNavigate),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(6.dp)),
-        ) {
-            if (imageUrl != null) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(imageUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Restaurant,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        // Marke unter dem Namen statt daneben: bei 360 dp bleiben neben drei 48-dp-Knöpfen sonst
-        // rund 30 dp für den Namen (Review A18/A19)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (mealSlot.isNotBlank()) {
-                MealSlotBadge(mealSlot = mealSlot, onMealSlotChange = null)
-            }
-        }
-        RecipePlanActions(
-            locked = locked,
-            onToggleLock = onToggleLock,
-            onSwap = onSwap,
-            onMoveToNextWeek = onMoveToNextWeek,
-        )
     }
 }
 

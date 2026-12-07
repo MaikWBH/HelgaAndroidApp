@@ -93,7 +93,7 @@ class WeekplanViewModel @Inject constructor(
     private val apiFactory: com.helga.android.data.remote.SyncApiFactory,
 ) : ViewModel() {
 
-    private val _selectedDayId = MutableStateFlow<String?>(null)
+    private val _expandedDayIds = MutableStateFlow<Set<String>>(emptySet())
     private val _weekOffset = MutableStateFlow(0)
     val weekOffset: StateFlow<Int> = _weekOffset.asStateFlow()
 
@@ -132,20 +132,6 @@ class WeekplanViewModel @Inject constructor(
     val detachableDay: StateFlow<WeekplanDayEntity?> = combine(_weekOffset, days) { offset, shown ->
         lastDetachableDay(mondayForOffset(offset), shown)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    val weekplanRecipes: StateFlow<List<WeekplanRecipeEntity>> = _selectedDayId
-        .flatMapLatest { id ->
-            if (id == null) flowOf(emptyList())
-            else repository.observeRecipesForDay(id)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val weekplanExtras: StateFlow<List<WeekplanExtraEntity>> = _selectedDayId
-        .flatMapLatest { id ->
-            if (id == null) flowOf(emptyList())
-            else repository.observeExtrasForDay(id)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val daySummaries: StateFlow<Map<String, DaySummary>> = days
         .flatMapLatest { dayList ->
@@ -234,7 +220,8 @@ class WeekplanViewModel @Inject constructor(
     private val _exportPreview = MutableStateFlow<ExportPreviewState?>(null)
     val exportPreview: StateFlow<ExportPreviewState?> = _exportPreview.asStateFlow()
 
-    val selectedDayId: StateFlow<String?> = _selectedDayId
+    /** Aufgeklappte Tage (wochenplan A20): beliebig viele; Start und Wochenwechsel = alle zu. */
+    val expandedDayIds: StateFlow<Set<String>> = _expandedDayIds.asStateFlow()
 
     val constraints: StateFlow<WeekplanConstraintsEntity> = weekplanConstraintsDao.observe()
         .map { it ?: WeekplanConstraintsEntity() }
@@ -245,23 +232,23 @@ class WeekplanViewModel @Inject constructor(
         planPreview(dayList, recipesByDay)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanPreview())
 
-    fun selectDay(id: String) {
-        _selectedDayId.value = id
+    fun toggleDay(id: String) {
+        _expandedDayIds.update { if (id in it) it - id else it + id }
     }
 
     fun nextWeek() {
         _weekOffset.value++
-        _selectedDayId.value = null
+        _expandedDayIds.value = emptySet()
     }
 
     fun prevWeek() {
         _weekOffset.value--
-        _selectedDayId.value = null
+        _expandedDayIds.value = emptySet()
     }
 
     fun goToCurrentWeek() {
         _weekOffset.value = 0
-        _selectedDayId.value = null
+        _expandedDayIds.value = emptySet()
     }
 
     fun ensureWeek() {
@@ -391,7 +378,7 @@ class WeekplanViewModel @Inject constructor(
     fun detachDay(day: WeekplanDayEntity) {
         viewModelScope.launch {
             repository.setAppendedToWeek(day.id, "")
-            if (_selectedDayId.value == day.id) _selectedDayId.value = null
+            _expandedDayIds.update { it - day.id }
             syncScheduler.triggerOneShot()
         }
     }
@@ -450,7 +437,7 @@ class WeekplanViewModel @Inject constructor(
     fun deleteDay(dayId: String) {
         viewModelScope.launch {
             repository.deleteDay(dayId)
-            if (_selectedDayId.value == dayId) _selectedDayId.value = null
+            _expandedDayIds.update { it - dayId }
             syncScheduler.triggerOneShot()
         }
     }

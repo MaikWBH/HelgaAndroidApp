@@ -120,4 +120,28 @@ class WeekplanViewModelWeekTest {
         }
         coVerify { syncScheduler.triggerOneShot() }
     }
+
+    @Test
+    fun `days open and close independently and a week change closes all`() = runTest {
+        viewModel.expandedDayIds.test {
+            assertEquals(emptySet<String>(), awaitItem())
+            viewModel.toggleDay("o1")
+            assertEquals(setOf("o1"), awaitItem())
+            viewModel.toggleDay("o3")
+            assertEquals(setOf("o1", "o3"), awaitItem())
+            viewModel.toggleDay("o1")
+            assertEquals(setOf("o3"), awaitItem())
+            viewModel.nextWeek()
+            assertEquals(emptySet<String>(), awaitItem())
+        }
+    }
+
+    @Test
+    fun `detaching or deleting an open day closes it`() = runTest {
+        viewModel.toggleDay("o5")
+        viewModel.toggleDay("o6")
+        viewModel.detachDay(own[5])
+        viewModel.deleteDay("o6")
+        assertEquals(emptySet<String>(), viewModel.expandedDayIds.value)
+    }
 }

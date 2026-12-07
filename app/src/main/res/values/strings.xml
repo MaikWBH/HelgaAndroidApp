@@ -321,6 +321,9 @@
     <string name="weekplan_skip_confirm_cancel">Abbrechen</string>
     <string name="weekplan_add_day">Tag hinzufügen</string>
     <string name="weekplan_detach_day">Tag abhängen</string>
+    <string name="weekplan_day_expand">Tag aufklappen</string>
+    <string name="weekplan_day_collapse">Tag zuklappen</string>
+    <string name="weekplan_day_nothing_planned">Noch nichts geplant</string>
     <string name="weekplan_move_next_week">In nächste Woche verschieben</string>
     <!-- Wochenplan vereinfachen (wochenplan A17) -->
     <string name="weekplan_create_fill">Freie Tage füllen</string>
