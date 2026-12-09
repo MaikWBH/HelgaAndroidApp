@@ -1,5 +1,6 @@
 package com.helga.android.ui.shopping
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.helga.android.data.local.dao.QuickEmojiDao
@@ -20,9 +21,12 @@ import com.helga.android.data.repository.resolveActiveListId
 import com.helga.android.data.repository.StoreRepository
 import com.helga.android.data.sync.SyncEngine
 import com.helga.android.data.sync.SyncScheduler
+import com.helga.android.data.util.ShoppingEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,6 +47,12 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+
+/** Einmalige Rückmeldungen an die Einkaufsliste (Hinweisleiste). */
+sealed interface ShoppingMessage {
+    /** [count] Artikel angelegt; [undoIds] nicht leer = „Rückgängig“ möglich. */
+    data class ItemsAdded(val count: Int, val undoIds: List<String>) : ShoppingMessage
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -56,6 +67,7 @@ class ShoppingListViewModel @Inject constructor(
     private val syncScheduler: SyncScheduler,
     private val syncEngine: SyncEngine,
     private val preferences: AppPreferences,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val _activeListId = MutableStateFlow<String?>(null)
@@ -273,6 +285,82 @@ class ShoppingListViewModel @Inject constructor(
             preferences.saveLastShoppingListId(id)
             syncScheduler.triggerOneShot()
         }
+    }
+
+    // ── Geteilter Text (plattform A10) ──────────────────────────────────────────
+    // Der Entwurf liegt nur im SavedStateHandle und überlebt so Drehung und Prozess-Tod.
+    // Geleert wird mit null statt remove(): remove() benachrichtigt getStateFlow-Sammler nicht.
+
+    private val _messages = Channel<ShoppingMessage>(Channel.BUFFERED)
+    val messages: Flow<ShoppingMessage> = _messages.receiveAsFlow()
+
+    val shareDraft: StateFlow<ShareDraft?> = combine(
+        savedStateHandle.getStateFlow<String?>(KEY_SHARED_TEXT, null),
+        savedStateHandle.getStateFlow<ArrayList<Int>?>(KEY_SHARE_SELECTED, null),
+        savedStateHandle.getStateFlow<String?>(KEY_SHARE_TARGET, null),
+        activeListId,
+    ) { text, selected, target, activeId ->
+        text?.let { shareDraftOf(it, selected?.toSet(), target ?: activeId) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun startShare(text: String) {
+        savedStateHandle[KEY_SHARED_TEXT] = text
+        savedStateHandle[KEY_SHARE_SELECTED] = null
+        savedStateHandle[KEY_SHARE_TARGET] = null
+    }
+
+    fun toggleShareEntry(index: Int) {
+        val draft = currentShareDraft() ?: return
+        savedStateHandle[KEY_SHARE_SELECTED] = ArrayList(draft.toggle(index).selected.sorted())
+    }
+
+    fun setShareTarget(listId: String) {
+        savedStateHandle[KEY_SHARE_TARGET] = listId
+    }
+
+    fun confirmShare() {
+        val draft = currentShareDraft() ?: return
+        val listId = draft.targetListId ?: return
+        val entries = draft.selectedEntries
+        clearShare()
+        if (entries.isEmpty()) return
+        viewModelScope.launch {
+            val ids = addEntries(listId, entries)
+            _messages.send(ShoppingMessage.ItemsAdded(ids.size, emptyList()))
+        }
+    }
+
+    fun dismissShare() = clearShare()
+
+    // Direkt aus dem Handle statt aus shareDraft: zwei schnelle Tipper sehen so beide Änderungen.
+    private fun currentShareDraft(): ShareDraft? {
+        val text = savedStateHandle.get<String>(KEY_SHARED_TEXT) ?: return null
+        val selected = savedStateHandle.get<ArrayList<Int>>(KEY_SHARE_SELECTED)?.toSet()
+        val target = savedStateHandle.get<String>(KEY_SHARE_TARGET) ?: activeListId.value
+        return shareDraftOf(text, selected, target)
+    }
+
+    private fun clearShare() {
+        savedStateHandle[KEY_SHARED_TEXT] = null
+        savedStateHandle[KEY_SHARE_SELECTED] = null
+        savedStateHandle[KEY_SHARE_TARGET] = null
+    }
+
+    /** Legt die Einträge an (Gang wie bei [addItem]) und stößt einmal den Sync an; liefert die neuen IDs. */
+    private suspend fun addEntries(listId: String, entries: List<ShoppingEntry>): List<String> {
+        val storeId = activeStore.value?.id
+        val ids = entries.map { entry ->
+            val aisle = storeId?.let { storeRepository.findAisleForProduct(entry.name, it) } ?: ""
+            repository.addItem(
+                listId = listId,
+                name = entry.name,
+                quantity = entry.quantity,
+                unit = entry.unit,
+                aisle = aisle,
+            )
+        }
+        if (ids.isNotEmpty()) syncScheduler.triggerOneShot()
+        return ids
     }
 
     fun addItem(name: String) {
@@ -512,5 +600,11 @@ class ShoppingListViewModel @Inject constructor(
                 Timber.e(e, "Failed to save product to catalog")
             }
         }
+    }
+
+    private companion object {
+        const val KEY_SHARED_TEXT = "shared_text"
+        const val KEY_SHARE_SELECTED = "share_selected"
+        const val KEY_SHARE_TARGET = "share_target"
     }
 }

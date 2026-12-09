@@ -1,5 +1,6 @@
 package com.helga.android
 
+import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -69,6 +70,7 @@ internal const val ROUTE_STATS = "stats"
 internal const val ROUTE_WEEKPLAN_PICK_RECIPE = "weekplan/pick-recipe/{dayId}"
 
 internal fun recipeDetailRoute(id: String) = "recipe/$id"
+internal fun recipeUrlImportRoute(url: String) = "$ROUTE_RECIPE_URL_IMPORT?url=${Uri.encode(url)}"
 internal fun recipeEditRoute(id: String) = "recipe/$id/edit"
 internal fun recipeCookRoute(id: String) = "recipe/$id/cook"
 internal fun recipeRemixRoute(id: String) = "recipe/$id/remix"
@@ -90,21 +92,61 @@ private val bottomNavItems = listOf(
     BottomNavItem(ROUTE_RECEIPTS, Icons.Filled.ReceiptLong, R.string.nav_receipts),
 )
 
+/** Wurzel-Ziel ansteuern wie in der Bottom-Bar: Zustand der anderen Reiter bleibt erhalten. */
+private fun NavHostController.navigateToRoot(route: String) {
+    navigate(route) {
+        popUpTo(ROUTE_SHOPPING) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
 @Composable
-fun HelgaNavGraph(preferences: AppPreferences, initialImportUrl: String? = null) {
+fun HelgaNavGraph(
+    preferences: AppPreferences,
+    launchRequest: LaunchRequest?,
+    onLaunchHandled: () -> Unit,
+) {
     val navController: NavHostController = rememberNavController()
     val navBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStack?.destination?.route
     val showBottomNav = currentRoute in ROOT_ROUTES
 
-    LaunchedEffect(Unit) {
+    // Einrichtung schon erledigt → weiter zur Einkaufsliste. Schlüssel ist die Route: In der
+    // ersten Komposition ist sie noch null, weil der NavHost im Scaffold erst beim Messen entsteht.
+    LaunchedEffect(currentRoute) {
         if (currentRoute != ROUTE_ONBOARDING) return@LaunchedEffect
-        val conn = preferences.connection.first()
-        if (conn.isConfigured) {
-            val dest = if (initialImportUrl != null) ROUTE_RECIPE_URL_IMPORT else ROUTE_SHOPPING
-            navController.navigate(dest) {
+        if (preferences.connection.first().isConfigured) {
+            navController.navigate(ROUTE_SHOPPING) {
                 popUpTo(ROUTE_ONBOARDING) { inclusive = true }
             }
+        }
+    }
+
+    // Start-Wunsch ausführen (plattform A10). Vor der Einrichtung wartet er. Text, Eintippen und
+    // Sprechen verbraucht erst die Einkaufsliste selbst.
+    LaunchedEffect(launchRequest, currentRoute) {
+        val request = launchRequest ?: return@LaunchedEffect
+        if (currentRoute == null || currentRoute == ROUTE_ONBOARDING) return@LaunchedEffect
+        when (request) {
+            is LaunchRequest.ImportRecipe -> {
+                onLaunchHandled()
+                navController.navigate(recipeUrlImportRoute(request.url))
+            }
+            LaunchRequest.OpenShopping -> {
+                onLaunchHandled()
+                navController.navigateToRoot(ROUTE_SHOPPING)
+            }
+            LaunchRequest.OpenWeekplan -> {
+                onLaunchHandled()
+                navController.navigateToRoot(ROUTE_WEEKPLAN)
+            }
+            is LaunchRequest.OpenRecipe -> {
+                onLaunchHandled()
+                navController.navigate(recipeDetailRoute(request.recipeId))
+            }
+            is LaunchRequest.SharedText, LaunchRequest.AddItem, LaunchRequest.VoiceItem ->
+                if (currentRoute != ROUTE_SHOPPING) navController.navigateToRoot(ROUTE_SHOPPING)
         }
     }
 
@@ -115,15 +157,7 @@ fun HelgaNavGraph(preferences: AppPreferences, initialImportUrl: String? = null)
                     bottomNavItems.forEach { item ->
                         NavigationBarItem(
                             selected = currentRoute == item.route,
-                            onClick = {
-                                navController.navigate(item.route) {
-                                    popUpTo(ROUTE_SHOPPING) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navController.navigateToRoot(item.route) },
                             icon = {
                                 Icon(imageVector = item.icon, contentDescription = stringResource(item.labelRes))
                             },
@@ -157,6 +191,10 @@ fun HelgaNavGraph(preferences: AppPreferences, initialImportUrl: String? = null)
                         onNavigateToReceipts = { navController.navigate(ROUTE_RECEIPTS) },
                         onNavigateToStores = { navController.navigate(ROUTE_STORES) },
                         onNavigateToSettings = { navController.navigate(ROUTE_SETTINGS) },
+                        launchRequest = launchRequest?.takeIf {
+                            it is LaunchRequest.SharedText || it == LaunchRequest.AddItem || it == LaunchRequest.VoiceItem
+                        },
+                        onLaunchHandled = onLaunchHandled,
                     )
                 }
                 composable(ROUTE_RECIPES) {
@@ -189,10 +227,19 @@ fun HelgaNavGraph(preferences: AppPreferences, initialImportUrl: String? = null)
                         onRecipeClick = { id -> navController.navigate(recipeDetailRoute(id)) },
                     )
                 }
-                composable(ROUTE_RECIPE_URL_IMPORT) {
+                composable(
+                    route = "$ROUTE_RECIPE_URL_IMPORT?url={url}",
+                    arguments = listOf(
+                        navArgument("url") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
+                ) { entry ->
                     UrlImportScreen(
                         onBack = { navController.popBackStack() },
-                        initialUrl = initialImportUrl,
+                        initialUrl = entry.arguments?.getString("url"),
                     )
                 }
                 composable(ROUTE_AI_GENERATE) {

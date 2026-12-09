@@ -55,6 +55,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
@@ -80,6 +83,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.helga.android.LaunchRequest
 import com.helga.android.R
 import com.helga.android.data.local.entity.QuickEmojiEntity
 import com.helga.android.data.model.ItemOrigin
@@ -113,6 +118,9 @@ fun ShoppingListScreen(
     onNavigateToReceipts: () -> Unit = {},
     onNavigateToStores: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
+    // Start-Wunsch aus Teilen, App-Kürzel oder Widget (plattform A10); nur Text, Eintippen, Sprechen.
+    launchRequest: LaunchRequest? = null,
+    onLaunchHandled: () -> Unit = {},
     viewModel: ShoppingListViewModel = hiltViewModel(),
 ) {
     val lists by viewModel.lists.collectAsStateWithLifecycle()
@@ -133,6 +141,49 @@ fun ShoppingListScreen(
     val scannedProduct by viewModel.scannedProduct.collectAsStateWithLifecycle()
     val userAllergies by viewModel.userAllergies.collectAsStateWithLifecycle()
     val catalogProducts by viewModel.catalogProducts.collectAsStateWithLifecycle()
+    val shareDraft by viewModel.shareDraft.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(launchRequest) {
+        when (launchRequest) {
+            is LaunchRequest.SharedText -> {
+                viewModel.startShare(launchRequest.text)
+                onLaunchHandled()
+            }
+            // Fokus aufs Eingabefeld und Spracheingabe ergänzt einkaufsliste A8; bis dahin nur die Liste.
+            LaunchRequest.AddItem, LaunchRequest.VoiceItem -> onLaunchHandled()
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { message ->
+            when (message) {
+                is ShoppingMessage.ItemsAdded -> {
+                    // Neue Meldung ersetzt die alte, statt sich hinten anzustellen.
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    launch {
+                        snackbarHostState.showSnackbar(
+                            message = context.resources.getQuantityString(R.plurals.items_added, message.count, message.count),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    shareDraft?.let { draft ->
+        ShareItemsSheet(
+            draft = draft,
+            lists = lists,
+            onToggle = viewModel::toggleShareEntry,
+            onTarget = viewModel::setShareTarget,
+            onConfirm = viewModel::confirmShare,
+            onDismiss = viewModel::dismissShare,
+        )
+    }
 
     val activeList = lists.find { it.id == activeListId }
     var showListDropdown by remember { mutableStateOf(false) }
@@ -230,6 +281,7 @@ fun ShoppingListScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.padding(bottom = bottomPadding)) },
         topBar = {
             TopAppBar(
                 title = {

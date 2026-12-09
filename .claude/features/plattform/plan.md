@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 4 offen (6 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
+> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 3 offen (7 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -25,8 +25,11 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
   auf/zu", Lünetten-Scrollen und Ongoing Activity; Aktionen werden offline als DataItems
   gepuffert und vom Handy per LWW übernommen (A5, **noch nicht auf echter Hardware geprüft**).
   Der frühere Stand aus A3 hat nie funktioniert, siehe Bug „Uhr bekommt nie Daten" unten.
-- **Share-Target:** Die App nimmt URLs aus dem Browser entgegen und leitet sie in den
-  Rezept-Import — nur, wenn der geteilte Text mit `http` beginnt (siehe Befunde 2026-12-09).
+- **Share-Target:** Geteilter Text mit einer Adresse irgendwo darin (auch mitten in einer
+  Chat-Nachricht) öffnet den Rezept-Import; Text ohne Adresse öffnet in der Einkaufsliste eine
+  Vorschau der erkannten Artikel mit Häkchen und Zielliste (A10, seit 2026-12-09). Teilen,
+  App-Kürzel und Widgets laufen über einen gemeinsamen Startweg (`LaunchRequest`), der auch bei
+  schon offener App greift.
 - **Navigation:** Single-Activity mit 21 Routen; Bottom-Nav zeigt drei Tabs (Einkaufsliste,
   Rezepte, Wochenplan) — Bons, Statistik, Märkte und Einstellungen werden über andere Wege
   erreicht.
@@ -393,12 +396,21 @@ genutzt, aber kein Änderungswunsch geäußert. Seit 2026-12-09 gewünscht (Vors
       Texte kommen aus `strings.xml`, ein Tipp aufs Heute-Widget öffnet das Rezept · M · Impact hoch
 - [ ] **A9** — App-Kürzel beim langen Drücken aufs App-Symbol: „Artikel eintippen“, „Artikel
       sprechen“, „Wochenplan“ · S · Impact mittel
-- [ ] **A10** — Text teilen → Artikel (Frage 20): geteilter Text ohne Adresse öffnet eine Vorschau
+- [x] **A10** — Text teilen → Artikel (Frage 20): geteilter Text ohne Adresse öffnet eine Vorschau
       der erkannten Artikel mit Häkchen und Zielliste, „Hinzufügen“ legt die gewählten an; eine
       Adresse irgendwo im Text startet wie bisher den Rezept-Import. Gemeinsamer Startweg für
       Teilen, Kürzel und Widget, der auch bei schon offener App greift und sich bei einer Drehung
       oder beim Öffnen aus „Zuletzt verwendet“ nicht wiederholt; die Weiterleitung nach der
-      Einrichtung prüft bei jedem Routenwechsel neu (Verdacht siehe Befunde) · M · Impact hoch
+      Einrichtung prüft bei jedem Routenwechsel neu (Verdacht siehe Befunde) · M · Impact hoch —
+      **umgesetzt (2026-12-09):** `LaunchRequest.kt` (`launchRequestOf`, `firstUrl`,
+      `launchIntent`), `MainActivity` mit `onNewIntent`, `HelgaNavGraph` mit
+      `LaunchedEffect(currentRoute)` für die Weiterleitung und einem zweiten Effekt für den
+      Start-Wunsch; die Import-Route trägt die Adresse jetzt als Argument (`?url=`). Vorschau:
+      `ShareDraft.kt`, `ShareItemsSheet.kt`, Entwurf im `SavedStateHandle` des ViewModels,
+      Rückmeldung „n Artikel hinzugefügt“ als Hinweisleiste. Abweichung: Geleert werden die
+      Entwurfs-Schlüssel mit `null` statt `remove()`, weil `remove()` die Sammler von
+      `getStateFlow` nicht benachrichtigt (Lifecycle 2.8.7). Tests: `LaunchRequestTest` (8),
+      `ShareDraftTest` (3). Auf dem Gerät noch nicht geprüft.
 
 ## Entscheidungen
 
