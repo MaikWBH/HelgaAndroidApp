@@ -58,6 +58,7 @@ import com.helga.android.data.remote.dto.StoreAisleDto
 import com.helga.android.data.remote.dto.StoreDto
 import com.helga.android.data.remote.dto.SyncPullResponse
 import com.helga.android.data.remote.dto.SyncPushRequest
+import com.helga.android.data.remote.dto.FEATURE_RECIPE_EXTRAS
 import com.helga.android.data.remote.dto.hasRecords
 import com.helga.android.data.remote.dto.TagDto
 import com.helga.android.data.remote.dto.RecipeFeedbackDto
@@ -100,17 +101,22 @@ class SyncEngine @Inject constructor(
 
         val lastSyncTs = preferences.currentLastSyncTs()
         val pull = api.pull(since = lastSyncTs)
-        applyServerChanges(pull)
+        // sync A9: Der erste Abgleich mit einem Server, der Favorit und Notizen kennt, vereint
+        // beide Seiten und lädt die lokalen Werte hoch. Danach gilt wieder der neuere Stand.
+        val unite = FEATURE_RECIPE_EXTRAS in pull.features && !preferences.recipeExtrasMerged()
+        applyServerChanges(pull, unite)
+        if (unite) recipeDao.markFavoritesAndNotesDirty(System.currentTimeMillis())
 
         val pushBody = buildPushBody()
         val pushResponse = if (pushBody.hasRecords()) api.push(pushBody) else null
         if (pushResponse != null) {
-            applyServerChanges(pushResponse)
+            applyServerChanges(pushResponse, unite)
             clearDirtyFlagsExcept(pushBody, pushResponse)
         }
 
         val newTs = nextSyncCursor(pull.serverTs, pushResponse?.serverTs)
         preferences.saveLastSyncTs(newTs)
+        if (unite) preferences.markRecipeExtrasMerged()
 
         return SyncOutcome(
             pulled = pull.recipes.size,
@@ -119,7 +125,7 @@ class SyncEngine @Inject constructor(
         )
     }
 
-    private suspend fun applyServerChanges(response: SyncPullResponse) {
+    private suspend fun applyServerChanges(response: SyncPullResponse, uniteRecipeExtras: Boolean) {
         val recipeWinners = filterServerWins(response.recipes, syncDao.recipeTimestamps()) { it.id to it.updatedAt }
         val ingredientWinners = filterServerWins(response.recipeIngredients, syncDao.ingredientTimestamps()) { it.id to it.updatedAt }
         val instructionWinners = filterServerWins(response.recipeInstructions, syncDao.instructionTimestamps()) { it.id to it.updatedAt }
@@ -159,7 +165,14 @@ class SyncEngine @Inject constructor(
         ) return
 
         database.withTransaction {
-            if (recipeWinners.isNotEmpty()) recipeDao.upsertRecipes(recipeWinners.map { it.toEntity() })
+            // sync A9: gerätelokale Felder im selben Schritt lesen, damit der Upsert sie behält.
+            val recipeLocal = recipeWinners.map { it.id }.chunked(LOCAL_FIELDS_CHUNK)
+                .flatMap { syncDao.recipeLocalFields(it) }.associateBy { it.id }
+            val receiptLocal = receiptWinners.map { it.id }.chunked(LOCAL_FIELDS_CHUNK)
+                .flatMap { syncDao.receiptLocalFields(it) }.associateBy { it.id }
+            if (recipeWinners.isNotEmpty()) {
+                recipeDao.upsertRecipes(recipeWinners.map { it.toEntityKeeping(recipeLocal[it.id], uniteRecipeExtras) })
+            }
             if (ingredientWinners.isNotEmpty()) recipeDao.upsertIngredients(ingredientWinners.map { it.toEntity() })
             if (instructionWinners.isNotEmpty()) recipeDao.upsertInstructions(instructionWinners.map { it.toEntity() })
             if (tagWinners.isNotEmpty()) recipeDao.upsertTags(tagWinners.map { it.toEntity() })
@@ -178,7 +191,7 @@ class SyncEngine @Inject constructor(
             if (wpConstraintsWinners.isNotEmpty()) weekplanConstraintsDao.upsert(wpConstraintsWinners.first().toEntity())
             if (historyWinners.isNotEmpty()) recipeHistoryDao.upsertAll(historyWinners.map { it.toEntity() })
             if (feedbackWinners.isNotEmpty()) recipeFeedbackDao.upsertAll(feedbackWinners.map { it.toEntity() })
-            if (receiptWinners.isNotEmpty()) receiptDao.upsertReceipts(receiptWinners.map { it.toEntity() })
+            if (receiptWinners.isNotEmpty()) receiptDao.upsertReceipts(receiptWinners.map { it.toEntityKeeping(receiptLocal[it.id]) })
             if (receiptItemWinners.isNotEmpty()) receiptDao.upsertItems(receiptItemWinners.map { it.toEntity() })
             if (budgetWinners.isNotEmpty()) monthlyBudgetDao.upsert(budgetWinners.first().toEntity())
             if (offProductWinners.isNotEmpty()) offProductDao.upsertAll(offProductWinners.map { it.toEntity() })
@@ -289,11 +302,14 @@ class SyncEngine @Inject constructor(
     }
 }
 
+// SQLite erlaubt auf API 26 höchstens 999 Variablen pro Abfrage.
+private const val LOCAL_FIELDS_CHUNK = 500
+
 data class SyncOutcome(val pulled: Int, val pushed: Int, val serverTs: Long)
 
 // ── Mapper: Entity ↔ DTO ────────────────────────────────────────────────────
 
-private fun RecipeDto.toEntity(): RecipeEntity = RecipeEntity(
+internal fun RecipeDto.toEntity(): RecipeEntity = RecipeEntity(
     id = id, slug = slug, name = name, description = description,
     recipeYield = recipeYield, prepTime = prepTime, cookTime = cookTime,
     totalTime = totalTime, imagePath = imagePath, sourceUrl = sourceUrl,
@@ -372,6 +388,7 @@ private fun RecipeEntity.toDto(): RecipeDto = RecipeDto(
     nutritionNutriScore = nutritionNutriScore, nutritionSource = nutritionSource,
     createdAt = createdAt,
     lastServings = lastServings,
+    isFavorite = isFavorite, personalNotes = personalNotes,
 )
 
 private fun IngredientEntity.toDto(): IngredientDto = IngredientDto(
@@ -537,7 +554,7 @@ private fun RecipeFeedbackEntity.toDto(): RecipeFeedbackDto = RecipeFeedbackDto(
 
 // localImageUri ist gerätelokal (absoluter Dateipfad) und wird – wie bei Rezepten –
 // bewusst NICHT synchronisiert. Nur imagePath (Server-Dateiname) wandert über den Sync.
-private fun ReceiptDto.toEntity(): ReceiptEntity = ReceiptEntity(
+internal fun ReceiptDto.toEntity(): ReceiptEntity = ReceiptEntity(
     id = id, storeId = storeId, storeName = storeName, shoppingListId = shoppingListId,
     purchaseDate = purchaseDate, totalAmount = totalAmount, currency = currency,
     imagePath = imagePath, rawOcrText = rawOcrText,

@@ -1,5 +1,5 @@
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SyncRecord(BaseModel):
@@ -33,6 +33,9 @@ class RecipeRecord(SyncRecord):
     nutrition_source: str = ""
     created_at: int = 0
     last_servings: int = 0
+    # sync A9: fehlen sie in einem Push (alte App), behält der Server seinen Wert.
+    is_favorite: int = 0
+    personal_notes: str = ""
 
 
 class IngredientRecord(SyncRecord):
@@ -256,8 +259,14 @@ class SyncPayload(BaseModel):
     weekplan_day_marker_assignments: List[WeekplanDayMarkerAssignmentRecord] = []
 
 
+# Fähigkeiten dieses Servers, die die App beim Pull abfragt. "recipe_extras" (sync A9):
+# Favorit und persönliche Notizen werden gesynct.
+SERVER_FEATURES = ["recipe_extras"]
+
+
 class SyncPullResponse(SyncPayload):
     server_ts: int
+    features: List[str] = Field(default_factory=lambda: list(SERVER_FEATURES))
 
 
 class SyncPushRequest(SyncPayload):

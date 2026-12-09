@@ -14,6 +14,14 @@ interface SyncDao {
     @Query("SELECT id, updatedAt FROM recipes")
     suspend fun recipeTimestamps(): List<TimestampRow>
 
+    // sync A9: gerätelokale Felder der Server-Gewinner, damit der Abgleich sie nicht
+    // überschreibt. Aufruf in Blöcken zu 500 IDs – SQLite erlaubt auf API 26 nur 999 Variablen.
+    @Query("SELECT id, is_favorite AS isFavorite, personalNotes, localImageUri FROM recipes WHERE id IN (:ids)")
+    suspend fun recipeLocalFields(ids: List<String>): List<RecipeLocalFields>
+
+    @Query("SELECT id, localImageUri, source FROM receipts WHERE id IN (:ids)")
+    suspend fun receiptLocalFields(ids: List<String>): List<ReceiptLocalFields>
+
     @Query("SELECT id, updatedAt FROM recipe_ingredients")
     suspend fun ingredientTimestamps(): List<TimestampRow>
 
@@ -88,3 +96,7 @@ interface SyncDao {
 }
 
 data class TimestampRow(val id: String, val updatedAt: Long)
+
+data class RecipeLocalFields(val id: String, val isFavorite: Int, val personalNotes: String, val localImageUri: String)
+
+data class ReceiptLocalFields(val id: String, val localImageUri: String, val source: String)

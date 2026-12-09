@@ -75,6 +75,8 @@ CREATE TABLE IF NOT EXISTS recipes (
     nutrition_nutri_score TEXT NOT NULL DEFAULT '',
     nutrition_source      TEXT NOT NULL DEFAULT '',
     last_servings INTEGER NOT NULL DEFAULT 0,
+    is_favorite INTEGER NOT NULL DEFAULT 0,
+    personal_notes TEXT NOT NULL DEFAULT '',
     created_at  INTEGER NOT NULL DEFAULT 0,
     updated_at  INTEGER NOT NULL DEFAULT 0,
     deleted     INTEGER NOT NULL DEFAULT 0
@@ -491,6 +493,9 @@ ADDED_COLUMNS = {
         ("nutrition_nutri_score", "TEXT NOT NULL DEFAULT ''"),
         ("nutrition_source", "TEXT NOT NULL DEFAULT ''"),
         ("last_servings", "INTEGER NOT NULL DEFAULT 0"),
+        # sync A9: Favorit und persönliche Notizen gelten für alle Geräte.
+        ("is_favorite", "INTEGER NOT NULL DEFAULT 0"),
+        ("personal_notes", "TEXT NOT NULL DEFAULT ''"),
     ],
     "off_products": [
         ("is_favorite", "INTEGER NOT NULL DEFAULT 0"),

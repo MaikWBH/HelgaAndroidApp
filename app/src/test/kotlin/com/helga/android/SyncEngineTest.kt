@@ -6,9 +6,11 @@ import com.helga.android.data.local.dao.MonthlyBudgetDao
 import com.helga.android.data.local.dao.OffProductDao
 import com.helga.android.data.local.dao.QuickEmojiDao
 import com.helga.android.data.local.dao.ReceiptDao
+import com.helga.android.data.local.dao.ReceiptLocalFields
 import com.helga.android.data.local.dao.RecipeDao
 import com.helga.android.data.local.dao.RecipeFeedbackDao
 import com.helga.android.data.local.dao.RecipeHistoryDao
+import com.helga.android.data.local.dao.RecipeLocalFields
 import com.helga.android.data.local.dao.ShoppingDao
 import com.helga.android.data.local.dao.StoreDao
 import com.helga.android.data.local.dao.SyncDao
@@ -22,6 +24,7 @@ import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApi
 import com.helga.android.data.remote.SyncApiFactory
+import com.helga.android.data.remote.dto.ReceiptDto
 import com.helga.android.data.remote.dto.RecipeDto
 import com.helga.android.data.remote.dto.RecipeFeedbackDto
 import com.helga.android.data.remote.dto.SyncPullResponse
@@ -32,6 +35,7 @@ import com.helga.android.data.sync.SyncEngine
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -293,5 +297,86 @@ class SyncEngineTest {
 
         coVerify { weekplanDao.upsertDays(match { it.single().appendedToWeek == "2026-12-07" }) }
         assertEquals("2026-12-07", pushed.captured.weekplanDays.single().appendedToWeek)
+    }
+
+    // --- sync A9: Favorit und Notizen ---
+
+    private fun pullWithRecipe(recipe: RecipeDto, features: List<String>) = SyncPullResponse(
+        serverTs = 500L,
+        features = features,
+        recipes = listOf(recipe),
+    )
+
+    @Test
+    fun `first sync with a capable server unites favorites and marks them for upload`() = runTest {
+        coEvery { syncDao.recipeTimestamps() } returns listOf(TimestampRow("r1", 100L))
+        coEvery { syncDao.recipeLocalFields(any()) } returns listOf(RecipeLocalFields("r1", 1, "", ""))
+        coEvery { api.pull(any()) } returns pullWithRecipe(
+            RecipeDto(id = "r1", updatedAt = 200L, isFavorite = 0, personalNotes = ""),
+            features = listOf("recipe_extras"),
+        )
+
+        engine.runFullSync()
+
+        coVerify { recipeDao.upsertRecipes(match { it.single().isFavorite == 1 }) }
+        coVerify { recipeDao.markFavoritesAndNotesDirty(any()) }
+        coVerifyOrder {
+            preferences.saveLastSyncTs(any())
+            preferences.markRecipeExtrasMerged()
+        }
+    }
+
+    @Test
+    fun `server without recipe extras neither unites nor marks the merge as done`() = runTest {
+        coEvery { syncDao.recipeTimestamps() } returns listOf(TimestampRow("r1", 100L))
+        coEvery { syncDao.recipeLocalFields(any()) } returns listOf(RecipeLocalFields("r1", 1, "", ""))
+        coEvery { api.pull(any()) } returns pullWithRecipe(RecipeDto(id = "r1", updatedAt = 200L), features = emptyList())
+
+        engine.runFullSync()
+
+        coVerify { recipeDao.upsertRecipes(match { it.single().isFavorite == 1 }) }
+        coVerify(exactly = 0) { recipeDao.markFavoritesAndNotesDirty(any()) }
+        coVerify(exactly = 0) { preferences.markRecipeExtrasMerged() }
+    }
+
+    @Test
+    fun `after the merge server favorites win normally`() = runTest {
+        coEvery { preferences.recipeExtrasMerged() } returns true
+        coEvery { syncDao.recipeTimestamps() } returns listOf(TimestampRow("r1", 100L))
+        coEvery { syncDao.recipeLocalFields(any()) } returns listOf(RecipeLocalFields("r1", 1, "", ""))
+        coEvery { api.pull(any()) } returns pullWithRecipe(
+            RecipeDto(id = "r1", updatedAt = 200L, isFavorite = 0, personalNotes = ""),
+            features = listOf("recipe_extras"),
+        )
+
+        engine.runFullSync()
+
+        coVerify { recipeDao.upsertRecipes(match { it.single().isFavorite == 0 }) }
+        coVerify(exactly = 0) { recipeDao.markFavoritesAndNotesDirty(any()) }
+    }
+
+    @Test
+    fun `a server receipt keeps the local image and source`() = runTest {
+        coEvery { syncDao.receiptTimestamps() } returns listOf(TimestampRow("b1", 100L))
+        coEvery { syncDao.receiptLocalFields(any()) } returns listOf(ReceiptLocalFields("b1", "/files/receipts/b1.jpg", "ai"))
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L, receipts = listOf(ReceiptDto(id = "b1", updatedAt = 200L)))
+
+        engine.runFullSync()
+
+        coVerify {
+            receiptDao.upsertReceipts(match { it.single().localImageUri == "/files/receipts/b1.jpg" && it.single().source == "ai" })
+        }
+    }
+
+    @Test
+    fun `local fields are read in blocks of at most 500 ids`() = runTest {
+        // SQLite erlaubt auf API 26 höchstens 999 Variablen pro Abfrage.
+        val recipes = (1..501).map { RecipeDto(id = "r$it", updatedAt = 200L) }
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L, recipes = recipes)
+
+        engine.runFullSync()
+
+        coVerify(exactly = 1) { syncDao.recipeLocalFields(match { it.size == 500 }) }
+        coVerify(exactly = 1) { syncDao.recipeLocalFields(match { it.size == 1 }) }
     }
 }

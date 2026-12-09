@@ -1,6 +1,6 @@
 # Feature: Sync
 
-> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 4 offen (5 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
+> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 3 offen (6 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
 
 Bidirektionaler Abgleich mit dem Homeserver, Last-Write-Wins. Kein eigener Screen, aber
 Grundlage aller anderen Bereiche — und der einzige Bereich mit vorhandenen Tests.
@@ -266,13 +266,23 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
       Tabellen, höchstens einmal am Tag im `SyncWorker`; die Bilddatei eines so gelöschten Rezepts
       oder Bons auf dem Handy wird mit entfernt. Server unverändert. Test gegen vergessene Tabellen
       nach dem Muster von `SyncCompletenessTest` · M · Impact mittel
-- [ ] **A9** — Favorit und persönliche Notizen mitsyncen (Frage 9): Server-Spalten `is_favorite`
+- [x] **A9** — Favorit und persönliche Notizen mitsyncen (Frage 9): Server-Spalten `is_favorite`
       und `personal_notes` (fehlen die Felder in einem Push — alte App —, bleibt der Serverwert
       erhalten); `RecipeDto` mit beiden Feldern; beim Übernehmen einer Server-Version bleibt das
       rein lokale `localImageUri` erhalten (Rezepte und Bons). Einmalige Zusammenführung beim
       ersten Sync nach dem Update: Favorit = lokal **oder** Server, Notizen — ist eine Seite leer,
       gilt die andere, zwei verschiedene Texte werden untereinander zusammengefügt; danach
-      normales LWW · M · **Impact hoch** (Datenverlust)
+      normales LWW · M · **Impact hoch** (Datenverlust) —
+      **umgesetzt (2026-12-09):** Server: Spalten in `CREATE TABLE` und `ADDED_COLUMNS`,
+      `KEEP_IF_ABSENT` in `sync.py` (der Upsert lässt fehlende Felder aus), Pull-Antwort mit
+      `features: ["recipe_extras"]`. App: `RecipeDto.isFavorite`/`personalNotes` (`null` = alter
+      Server, der lokale Wert bleibt), `data/sync/LocalFieldMerge.kt` (`toEntityKeeping`,
+      `mergeNotes`); die lokalen Felder werden in Blöcken zu 500 IDs in derselben Transaktion
+      gelesen wie der Upsert, Bons behalten zusätzlich `source`. Die Zusammenführung merkt sich
+      `AppPreferences.recipeExtrasMerged()`; Abmelden vom Server setzt sie zurück. Abweichung: Die
+      Room-Spalte heißt `is_favorite`, die Abfragen lesen sie als `is_favorite AS isFavorite`.
+      Tests: `server/tests/test_sync_recipe_extras.py` (3), `LocalFieldMergeTest` (7), fünf neue
+      Fälle in `SyncEngineTest`.
 
 ## Entscheidungen
 
@@ -290,3 +300,4 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
 | 2026-12-09 | GZip nur im Endpunkt `/api/sync`, keine `GZipMiddleware` | Die Middleware von Starlette 0.41 puffert auch SSE-Antworten — KI-Texte kämen nicht mehr Stück für Stück |
 | 2026-12-09 | Schreibaktionen starten den Sync nach 2 s Ruhe; Vordergrund, Netzwechsel und „Jetzt synchronisieren" sofort | Tipp-Serien werden ein Abgleich; der Vorfall „Liste kommt spät an" (Frage 4) bleibt behoben, weil der Vordergrund-Sync sofort läuft |
 | 2026-12-09 | Bilder dürfen unbegrenzt aus dem Cache kommen | Bildnamen sind UUIDs, ein Bild ändert sich unter seinem Namen nie |
+| 2026-12-09 | Abmelden vom Server setzt die Zusammenführung von Favorit und Notizen zurück | Die Zusammenführung gilt pro Server: Ein anderer Server bekommt beim ersten Abgleich wieder beide Seiten vereint, kein Favorit geht verloren |

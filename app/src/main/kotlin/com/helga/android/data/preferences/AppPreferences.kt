@@ -104,6 +104,16 @@ class AppPreferences @Inject constructor(
     }
 
     /**
+     * sync A9: Ob Favorit und Notizen schon einmal mit dem Server zusammengeführt wurden.
+     * Bis dahin vereint der Sync beide Seiten, statt dass der neuere Stand gewinnt.
+     */
+    suspend fun recipeExtrasMerged(): Boolean = ds.data.first()[KEY_RECIPE_EXTRAS_MERGED] ?: false
+
+    suspend fun markRecipeExtrasMerged() {
+        ds.edit { it[KEY_RECIPE_EXTRAS_MERGED] = true }
+    }
+
+    /**
      * Einmalige Migration auf das server_seq-basierte Sync-Protokoll.
      * Setzt den Cursor einmalig auf 0, damit ein voller Re-Pull alle Einträge
      * nachzieht, die zuvor durch den wanduhr-basierten Cursor unsichtbar waren.
@@ -192,6 +202,8 @@ class AppPreferences @Inject constructor(
             it.remove(KEY_SERVER_URL)
             it.remove(KEY_API_KEY)
             it.remove(KEY_LAST_SYNC_TS)
+            // Ein anderer Server wird beim ersten Abgleich wieder zusammengeführt (sync A9).
+            it.remove(KEY_RECIPE_EXTRAS_MERGED)
             it.remove(KEY_DEFAULT_SHOPPING_LIST_ID)
             it.remove(KEY_LAST_SHOPPING_LIST_ID)
         }
@@ -207,6 +219,7 @@ class AppPreferences @Inject constructor(
         val KEY_API_KEY = stringPreferencesKey("api_key")
         val KEY_LAST_SYNC_TS = longPreferencesKey("last_sync_ts")
         val KEY_SYNC_PROTOCOL = intPreferencesKey("sync_protocol_version")
+        val KEY_RECIPE_EXTRAS_MERGED = booleanPreferencesKey("recipe_extras_merged")
         val KEY_WEEKPLAN_DAYS = intPreferencesKey("weekplan_days")
         val KEY_SHOPPING_DAY = intPreferencesKey("shopping_day")
         val KEY_DEFAULT_SHOPPING_LIST_ID = stringPreferencesKey("default_shopping_list_id")

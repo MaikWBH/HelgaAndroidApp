@@ -60,6 +60,10 @@ interface RecipeDao {
     @Query("UPDATE recipes SET personalNotes = :notes, updatedAt = :updatedAt, dirty = 1 WHERE id = :id")
     suspend fun updatePersonalNotes(id: String, notes: String, updatedAt: Long)
 
+    // sync A9: einmalige Zusammenführung – Favoriten und Notizen dieses Geräts hochladen.
+    @Query("UPDATE recipes SET dirty = 1, updatedAt = :now WHERE deleted = 0 AND (is_favorite = 1 OR personalNotes != '')")
+    suspend fun markFavoritesAndNotesDirty(now: Long): Int
+
     @Query("UPDATE recipes SET lastServings = :servings, updatedAt = :updatedAt, dirty = 1 WHERE id = :id")
     suspend fun updateLastServings(id: String, servings: Int, updatedAt: Long)
 

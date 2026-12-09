@@ -12,6 +12,7 @@ TABLE_COLUMNS: Dict[str, List[str]] = {
         "protein_type", "effort", "cuisine", "meal_type", "meal_slot", "season_fit",
         "nutrition_kcal", "nutrition_protein", "nutrition_fat", "nutrition_carbs",
         "nutrition_nutri_score", "nutrition_source", "last_servings",
+        "is_favorite", "personal_notes",
         "created_at", "updated_at", "deleted",
     ],
     "recipe_ingredients": [
@@ -101,6 +102,11 @@ TABLE_COLUMNS: Dict[str, List[str]] = {
 }
 
 # Mapping Tabellenname → Feldname im SyncPayload
+# Spalten, die ein Push nur überschreibt, wenn der Client sie mitschickt (sync A9).
+# Eine alte App kennt Favorit und Notizen nicht; ihr Push darf die Werte anderer
+# Geräte nicht auf den Standard zurücksetzen.
+KEEP_IF_ABSENT: Dict[str, tuple] = {"recipes": ("is_favorite", "personal_notes")}
+
 PAYLOAD_FIELD = {
     "recipes": "recipes",
     "recipe_ingredients": "recipe_ingredients",
@@ -208,8 +214,13 @@ async def push_records(payload: SyncPushRequest) -> SyncPullResponse:
                 else:
                     # Client ist neuer oder Record ist neu → upsert + server_seq stempeln
                     placeholders = ", ".join("?" * len(insert_cols))
+                    keep = [
+                        c for c in KEEP_IF_ABSENT.get(table, ())
+                        if c not in record.model_fields_set
+                    ]
                     update_set = ", ".join(
-                        f"{c} = excluded.{c}" for c in insert_cols if c != "id"
+                        f"{c} = excluded.{c}" for c in insert_cols
+                        if c != "id" and c not in keep
                     )
                     values = [rec_dict.get(c) for c in cols] + [commit_seq]
                     await db.execute(

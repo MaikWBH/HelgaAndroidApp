@@ -45,7 +45,7 @@ Ein Bereich, der zu groß wird, darf aufgeteilt werden — dann neuen Ordner nac
 | 6 | Nährwerte & Allergene | [naehrwerte](naehrwerte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
 | 7 | Märkte & Gänge | [maerkte](maerkte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |
 | 8 | Statistik | [statistik](statistik/plan.md) | erledigt | 0 offen (3 erledigt) | ⭐ |
-| 9 | Sync | [sync](sync/plan.md) | erledigt | 4 offen (5 erledigt) | ⭐⭐ |
+| 9 | Sync | [sync](sync/plan.md) | erledigt | 3 offen (6 erledigt) | ⭐⭐ |
 | 10 | Einstellungen & Onboarding | [einstellungen](einstellungen/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |
 | 11 | Plattform-Integration | [plattform](plattform/plan.md) | erledigt | 4 offen (6 erledigt) | ⭐ |
 
@@ -89,7 +89,7 @@ Gilt für alle Pläne, hier einmal zentral festgehalten statt elfmal wiederholt:
 | `contentDescription = null` | Durchsicht abgeschlossen (plattform A2): 27 von 82 Stellen waren unbeschriftete Bedienelemente, jetzt beschriftet; verbleibende 55 bewusst dekorativ/redundant | [ux-accessibility](../guidelines/ux-accessibility.md) |
 | Nicht gesyncte Entities | 0 von 23 — behoben: `OffProductEntity` jetzt an `SyncEngine` angebunden (naehrwerte A2), `WeekplanTemplateEntity`/`WeekplanTemplateEntryEntity` per wochenplan A1 komplett entfernt statt angebunden | [sync-patterns](../guidelines/sync-patterns.md) |
 | Benachrichtigungen wirkungslos | `POST_NOTIFICATIONS` fehlt im Manifest und wird nie zur Laufzeit angefragt — bei `targetSdk 35` verwirft Android 13+ jede Zustellung. Betrifft die fertigen Einkaufstag- und Koch-Erinnerungen; Aufgabe in [plattform](plattform/plan.md) A4 | – |
-| Datenverlust im Sync (gefunden 2026-12-09) | Der Sync-Cursor kann Änderungen eines anderen Geräts überspringen; Favorit und Notizen eines Rezepts gehen bei einem Abgleich verloren. Aufgaben in [sync](sync/plan.md) A7 und A9 | [sync-patterns](../guidelines/sync-patterns.md) |
+| Datenverlust im Sync (gefunden 2026-12-09) | Behoben am 2026-12-09: Der Sync-Cursor überspringt keine Änderungen eines anderen Geräts mehr ([sync](sync/plan.md) A7); Favorit und Notizen werden gesynct und überleben jeden Abgleich (A9) | [sync-patterns](../guidelines/sync-patterns.md) |
 | Installiert ist der Debug-Build (gefunden 2026-12-09) | CI baut nur `assembleDebug`: ohne R8, ohne vorkompilierten Code, 87,5 MB. Aufgabe in [plattform](plattform/plan.md) A7 | – |
 
 ## Bewusst offene Punkte

@@ -36,6 +36,10 @@ data class RecipeDto(
     @Json(name = "nutrition_source") val nutritionSource: String = "",
     @Json(name = "created_at") val createdAt: Long = 0,
     @Json(name = "last_servings") val lastServings: Int = 0,
+    // sync A9: `null` heißt, der Server kennt die Felder noch nicht (alte Version) –
+    // dann bleibt der lokale Wert. Die App schickt beide immer mit.
+    @Json(name = "is_favorite") val isFavorite: Int? = null,
+    @Json(name = "personal_notes") val personalNotes: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -456,7 +460,12 @@ data class SyncPullResponse(
     @Json(name = "off_products") val offProducts: List<OffProductDto> = emptyList(),
     @Json(name = "weekplan_day_markers") val weekplanDayMarkers: List<WeekplanDayMarkerDto> = emptyList(),
     @Json(name = "weekplan_day_marker_assignments") val weekplanDayMarkerAssignments: List<WeekplanDayMarkerAssignmentDto> = emptyList(),
+    // Fähigkeiten des Servers; ein alter Server schickt das Feld nicht.
+    val features: List<String> = emptyList(),
 )
+
+/** Server synct Favorit und persönliche Notizen (sync A9). */
+const val FEATURE_RECIPE_EXTRAS = "recipe_extras"
 
 @JsonClass(generateAdapter = true)
 data class SyncPushRequest(

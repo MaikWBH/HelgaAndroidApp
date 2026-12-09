@@ -117,6 +117,9 @@ behandelt statt über `SyncDao` — funktioniert, bricht aber das Muster aus
 werden nicht gesynct und gehen auf einem Gerät verloren, sobald dort eine neuere Server-Version
 des Rezepts ankommt (z. B. nach einer Bewertung auf dem anderen Handy). Behebung und Sync beider
 Felder in [sync](../sync/plan.md) A9.
+**Behoben am 2026-12-09** ([sync](../sync/plan.md) A9): Beide Felder werden gesynct, ein Abgleich
+überschreibt sie nicht mehr. Beim ersten Sync nach dem Update werden die Werte beider Geräte
+zusammengeführt.
 
 ## Offene Fragen
 
