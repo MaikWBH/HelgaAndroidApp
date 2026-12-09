@@ -1,6 +1,6 @@
 # Feature: Einkaufsliste
 
-> **Status:** Interview erledigt · **Aufgaben:** 1 offen (6 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · **Aufgaben:** 0 offen (7 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐⭐
 
 Erster Bottom-Nav-Tab und Endpunkt des Kernablaufs Rezept → Wochenplan → Einkauf.
 
@@ -206,12 +206,17 @@ Teilen aus anderen Apps — stehen in plattform A8–A10; alle nutzen denselben 
 Freitext. Umsetzungsplan:
 [../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md](../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md).
 
-- [ ] **A8** — Spracheingabe in der Schnelleingabe: Mikrofon-Knopf im leeren Eingabefeld (an der
+- [x] **A8** — Spracheingabe in der Schnelleingabe: Mikrofon-Knopf im leeren Eingabefeld (an der
       Stelle des „+“), Sprach-Dialog des Systems auf Deutsch. Das Gesprochene wird in Artikel
       zerlegt („Milch, zwei Liter Wasser und Brot“ → drei Artikel, Zahlwörter werden zur Menge)
       und landet **direkt** in der aktiven Liste, mit Gang-Zuordnung wie beim Tippen; eine Meldung
       „3 Artikel hinzugefügt“ bietet „Rückgängig“. Ohne Spracherkennung auf dem Gerät kein Knopf ·
-      M · Impact mittel
+      M · Impact mittel — **umgesetzt (2026-12-09):** `VoiceInput.kt` (Prüfung, Sprach-Dialog
+      `de-DE`, `rememberVoiceLauncher`), `<queries>`-Eintrag im Manifest, Mikrofon in der
+      Schnelleingabe, `addSpokenItems` legt alle erkannten Einträge in der aktiven Liste an,
+      „Rückgängig“ löscht sie wieder (`softDeleteItemsById`, überspringt inzwischen gelöschte).
+      Die Meldung mit „Rückgängig“ bleibt länger stehen (lang statt kurz). Test:
+      `ShoppingRepositoryQuickCaptureTest`. Auf dem Gerät noch nicht geprüft.
 
 ## Entscheidungen
 

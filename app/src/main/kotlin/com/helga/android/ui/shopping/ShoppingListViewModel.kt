@@ -22,6 +22,7 @@ import com.helga.android.data.repository.StoreRepository
 import com.helga.android.data.sync.SyncEngine
 import com.helga.android.data.sync.SyncScheduler
 import com.helga.android.data.util.ShoppingEntry
+import com.helga.android.data.util.ShoppingTextParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -331,6 +332,28 @@ class ShoppingListViewModel @Inject constructor(
     }
 
     fun dismissShare() = clearShare()
+
+    /**
+     * Spracheingabe (einkaufsliste A8): alles Erkannte kommt ohne Vorschau in die aktive Liste —
+     * auch Einträge, die der Zerleger für unwahrscheinlich hält. Die Snackbar bietet „Rückgängig“.
+     */
+    fun addSpokenItems(text: String) {
+        val listId = activeListId.value ?: return
+        val entries = ShoppingTextParser.parse(text)
+        if (entries.isEmpty()) return
+        viewModelScope.launch {
+            val ids = addEntries(listId, entries)
+            _messages.send(ShoppingMessage.ItemsAdded(ids.size, ids))
+        }
+    }
+
+    fun undoAdded(ids: List<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.softDeleteItemsById(ids)
+            syncScheduler.triggerOneShot()
+        }
+    }
 
     // Direkt aus dem Handle statt aus shareDraft: zwei schnelle Tipper sehen so beide Änderungen.
     private fun currentShareDraft(): ShareDraft? {

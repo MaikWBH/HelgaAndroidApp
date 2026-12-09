@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -58,6 +59,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
@@ -75,15 +77,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -144,6 +150,11 @@ fun ShoppingListScreen(
     val shareDraft by viewModel.shareDraft.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val addFieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val voiceLauncher = rememberVoiceLauncher(onText = viewModel::addSpokenItems)
+    // „Eintippen“ aus Kürzel oder Widget wartet hier, bis das Feld bedienbar ist (siehe unten).
+    var addFieldFocusRequested by remember { mutableStateOf(false) }
 
     LaunchedEffect(launchRequest) {
         when (launchRequest) {
@@ -151,10 +162,26 @@ fun ShoppingListScreen(
                 viewModel.startShare(launchRequest.text)
                 onLaunchHandled()
             }
-            // Fokus aufs Eingabefeld und Spracheingabe ergänzt einkaufsliste A8; bis dahin nur die Liste.
-            LaunchRequest.AddItem, LaunchRequest.VoiceItem -> onLaunchHandled()
+            LaunchRequest.AddItem -> {
+                addFieldFocusRequested = true
+                onLaunchHandled()
+            }
+            // Ohne Spracherkennung auf dem Gerät wird aus „Sprechen“ ein „Eintippen“.
+            LaunchRequest.VoiceItem -> {
+                if (voiceLauncher != null) voiceLauncher() else addFieldFocusRequested = true
+                onLaunchHandled()
+            }
             else -> Unit
         }
+    }
+
+    // Beim Kaltstart ist das Feld gesperrt, bis die aktive Liste geladen ist, und es liegt im
+    // Scaffold-Inhalt, der erst beim Messen entsteht — daher auf die Liste und einen Frame warten.
+    LaunchedEffect(addFieldFocusRequested, activeListId) {
+        if (!addFieldFocusRequested || activeListId == null) return@LaunchedEffect
+        withFrameNanos { }
+        if (runCatching { addFieldFocus.requestFocus() }.isSuccess) keyboard?.show()
+        addFieldFocusRequested = false
     }
 
     LaunchedEffect(Unit) {
@@ -163,11 +190,15 @@ fun ShoppingListScreen(
                 is ShoppingMessage.ItemsAdded -> {
                     // Neue Meldung ersetzt die alte, statt sich hinten anzustellen.
                     snackbarHostState.currentSnackbarData?.dismiss()
+                    val canUndo = message.undoIds.isNotEmpty()
                     launch {
-                        snackbarHostState.showSnackbar(
+                        val result = snackbarHostState.showSnackbar(
                             message = context.resources.getQuantityString(R.plurals.items_added, message.count, message.count),
-                            duration = SnackbarDuration.Short,
+                            actionLabel = if (canUndo) context.getString(R.string.shopping_undo) else null,
+                            // Mit „Rückgängig“ länger stehen lassen: Zeit, das Erkannte in der Liste zu prüfen.
+                            duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
                         )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoAdded(message.undoIds)
                     }
                 }
             }
@@ -659,6 +690,8 @@ fun ShoppingListScreen(
                 onSuggest = viewModel::suggestItems,
                 onEmojiClick = viewModel::addEmojiItem,
                 onScanClick = { showBarcodeScanner = true },
+                focusRequester = addFieldFocus,
+                onVoiceClick = voiceLauncher,
                 bottomPadding = bottomPadding,
             )
         }
@@ -1211,6 +1244,9 @@ private fun QuickAddBar(
     onSuggest: suspend (String) -> List<String>,
     onEmojiClick: (QuickEmojiEntity) -> Unit,
     onScanClick: () -> Unit = {},
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    // null = keine Spracherkennung auf dem Gerät; dann bleibt das Mikrofon weg.
+    onVoiceClick: (() -> Unit)? = null,
     bottomPadding: Dp = 0.dp,
 ) {
     var text by remember { mutableStateOf("") }
@@ -1262,7 +1298,8 @@ private fun QuickAddBar(
             onValueChange = { text = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .focusRequester(focusRequester),
             placeholder = { Text(stringResource(R.string.shopping_add_hint)) },
             singleLine = true,
             enabled = activeListId != null,
@@ -1296,6 +1333,10 @@ private fun QuickAddBar(
                         onAdd(name)
                     }) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.shopping_add_item))
+                    }
+                } else if (onVoiceClick != null) {
+                    IconButton(onClick = onVoiceClick, enabled = activeListId != null) {
+                        Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.voice_add_item))
                     }
                 }
             },

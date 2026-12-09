@@ -135,6 +135,19 @@ class ShoppingRepository @Inject constructor(
         shoppingDao.upsertItem(item.copy(deleted = 1, updatedAt = now, dirty = 1))
     }
 
+    /**
+     * „Rückgängig“ nach einer Schnellerfassung: löscht (soft) die angegebenen Artikel. Fehlende
+     * oder schon gelöschte werden übersprungen — etwa wenn der Sync sie inzwischen entfernt hat.
+     */
+    suspend fun softDeleteItemsById(ids: List<String>) {
+        val now = System.currentTimeMillis()
+        ids.forEach { id ->
+            val item = shoppingDao.findItemById(id) ?: return@forEach
+            if (item.deleted == 1) return@forEach
+            shoppingDao.upsertItem(item.copy(deleted = 1, updatedAt = now, dirty = 1))
+        }
+    }
+
     suspend fun updateItemAisle(item: ShoppingItemEntity, aisle: String) {
         shoppingDao.upsertItem(item.copy(aisle = aisle, updatedAt = System.currentTimeMillis(), dirty = 1))
     }

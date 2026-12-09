@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 3 offen (7 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
+> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 2 offen (8 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -30,6 +30,9 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
   Vorschau der erkannten Artikel mit Häkchen und Zielliste (A10, seit 2026-12-09). Teilen,
   App-Kürzel und Widgets laufen über einen gemeinsamen Startweg (`LaunchRequest`), der auch bei
   schon offener App greift.
+- **App-Kürzel:** Langer Druck aufs App-Symbol zeigt „Eintippen“, „Sprechen“ (nur mit
+  Spracherkennung auf dem Gerät) und „Wochenplan“; dynamisch bei jedem Start veröffentlicht
+  (`AppShortcuts.kt`, A9 seit 2026-12-09).
 - **Navigation:** Single-Activity mit 21 Routen; Bottom-Nav zeigt drei Tabs (Einkaufsliste,
   Rezepte, Wochenplan) — Bons, Statistik, Märkte und Einstellungen werden über andere Wege
   erreicht.
@@ -394,8 +397,12 @@ genutzt, aber kein Änderungswunsch geäußert. Seit 2026-12-09 gewünscht (Vors
       die Schnelleingabe, Mikrofon die Spracheingabe, Kopfzeile die Liste. Beide Widgets lesen
       über Hilt statt eine zweite Datenbank zu öffnen, aktualisieren sich sofort bei Änderungen,
       Texte kommen aus `strings.xml`, ein Tipp aufs Heute-Widget öffnet das Rezept · M · Impact hoch
-- [ ] **A9** — App-Kürzel beim langen Drücken aufs App-Symbol: „Artikel eintippen“, „Artikel
-      sprechen“, „Wochenplan“ · S · Impact mittel
+- [x] **A9** — App-Kürzel beim langen Drücken aufs App-Symbol: „Artikel eintippen“, „Artikel
+      sprechen“, „Wochenplan“ · S · Impact mittel — **umgesetzt (2026-12-09):** `AppShortcuts.kt`
+      veröffentlicht die Kürzel in `MainActivity.onCreate` über `ShortcutManagerCompat`
+      (Symbole `ic_shortcut_add`/`_mic`/`_weekplan`); „Sprechen“ nur mit Spracherkennung auf dem
+      Gerät. „Eintippen“ setzt den Fokus ins Eingabefeld, sobald die aktive Liste geladen ist,
+      und öffnet die Tastatur. Auf dem Gerät noch nicht geprüft.
 - [x] **A10** — Text teilen → Artikel (Frage 20): geteilter Text ohne Adresse öffnet eine Vorschau
       der erkannten Artikel mit Häkchen und Zielliste, „Hinzufügen“ legt die gewählten an; eine
       Adresse irgendwo im Text startet wie bisher den Rezept-Import. Gemeinsamer Startweg für

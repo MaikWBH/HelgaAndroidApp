@@ -12,6 +12,13 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Ab Android 11 nur so sichtbar: Spracherkennung für die Einkaufsliste (einkaufsliste A8). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".HelgaApp"
         android:allowBackup="true"

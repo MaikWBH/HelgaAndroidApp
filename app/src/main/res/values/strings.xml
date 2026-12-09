@@ -473,4 +473,15 @@
         <item quantity="one">%d Artikel hinzugefügt</item>
         <item quantity="other">%d Artikel hinzugefügt</item>
     </plurals>
+
+    <!-- Spracheingabe (einkaufsliste A8) und App-Kürzel (plattform A9) -->
+    <string name="voice_add_item">Artikel sprechen</string>
+    <string name="voice_prompt">Was soll auf die Liste? Mehrere Artikel mit „und“ trennen</string>
+    <string name="shopping_undo">Rückgängig</string>
+    <string name="shortcut_add_item_short">Eintippen</string>
+    <string name="shortcut_add_item_long">Artikel eintippen</string>
+    <string name="shortcut_voice_item_short">Sprechen</string>
+    <string name="shortcut_voice_item_long">Artikel sprechen</string>
+    <string name="shortcut_weekplan_short">Wochenplan</string>
+    <string name="shortcut_weekplan_long">Wochenplan öffnen</string>
 </resources>

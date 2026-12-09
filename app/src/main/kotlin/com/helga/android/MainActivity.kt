@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.helga.android.data.preferences.AppPreferences
+import com.helga.android.ui.AppShortcuts
 import com.helga.android.ui.theme.HelgaTheme
 import com.helga.android.ui.theme.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppShortcuts.publish(this)
         launchRequest.value = intent.toLaunchRequest(restored = savedInstanceState != null)
         setContent {
             val themeModeStr by preferences.themeMode.collectAsState(initial = "system")
