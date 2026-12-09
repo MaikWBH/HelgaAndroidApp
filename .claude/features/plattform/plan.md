@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · **Aufgaben:** 0 offen (6 erledigt) · **Stand:** 2026-12-07 · **Priorität:** ⭐
+> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 4 offen (6 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -9,12 +9,12 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 
 | Ebene | Dateien |
 |-------|---------|
-| Widget | `app/src/main/kotlin/com/helga/android/ui/widget/TodayRecipeWidget.kt` |
+| Widget | `app/src/main/kotlin/com/helga/android/ui/widget/TodayRecipeWidget.kt`; ab A8 zusätzlich `ShoppingListWidget.kt` |
 | Wear OS | `wear/` (Uhr-App), `app/src/main/kotlin/com/helga/android/data/wear/` (Handy-Seite der Data-Layer-Bridge); ab A5 zusätzlich `wear-protocol/` |
 | Einstieg | `app/src/main/kotlin/com/helga/android/MainActivity.kt`, `app/src/main/kotlin/com/helga/android/HelgaNavGraph.kt` (21 Routen), `app/src/main/AndroidManifest.xml` |
 | Build | `app/build.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `app/proguard-rules.pro` |
 | CI | `.github/workflows/android-ci.yml` |
-| Benchmark | `benchmark/` (Baseline Profile) |
+| Benchmark | `benchmark/` — **verwaist** (nicht in `settings.gradle.kts`, nie gebaut), wird in A7 entfernt; Baseline-Profil ab A7 als `app/src/main/baseline-prof.txt` |
 
 ## Ist-Analyse
 
@@ -26,13 +26,15 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
   gepuffert und vom Handy per LWW übernommen (A5, **noch nicht auf echter Hardware geprüft**).
   Der frühere Stand aus A3 hat nie funktioniert, siehe Bug „Uhr bekommt nie Daten" unten.
 - **Share-Target:** Die App nimmt URLs aus dem Browser entgegen und leitet sie in den
-  Rezept-Import.
+  Rezept-Import — nur, wenn der geteilte Text mit `http` beginnt (siehe Befunde 2026-12-09).
 - **Navigation:** Single-Activity mit 21 Routen; Bottom-Nav zeigt drei Tabs (Einkaufsliste,
   Rezepte, Wochenplan) — Bons, Statistik, Märkte und Einstellungen werden über andere Wege
   erreicht.
-- **Build:** R8 mit Resource Shrinking, ausgebaute Proguard-Regeln, `versionCode` aus dem
-  Git-Commit-Count, fester Debug-Keystore für gleichbleibende APK-Signatur, Baseline Profile
-  über das Benchmark-Modul.
+- **Build:** R8 (Vollmodus) mit Resource Shrinking und ausgebauten Proguard-Regeln im
+  Release-Build, `versionCode` aus dem Git-Commit-Count, fester Debug-Keystore für
+  gleichbleibende APK-Signatur. **Korrektur 2026-12-09:** Der Release-Build wird nirgends gebaut —
+  CI und Nutzer verwenden nur den Debug-Build. Ein Baseline-Profil für den App-Code gibt es nicht;
+  das Benchmark-Modul ist nicht eingebunden (siehe Befunde 2026-12-09).
 - **Diagnose im Debug-Build:** StrictMode und LeakCanary.
 - **CI:** Lint, Unit-Tests und APK-Bau pro Push; die Debug-APK wird als Artefakt hochgeladen.
 - **Datenschutz:** Die Room-Datenbank ist vom Android-Auto-Backup ausgenommen.
@@ -93,6 +95,53 @@ CI-Artefakt); wear-compose 1.2.0 ohne Rotary-Code → Lünette scrollt nicht; Ab
 `MessageClient`-„Toggle" geht ohne Verbindung verloren und ist nicht idempotent; Gänge stehen
 alphabetisch statt in Markt-Reihenfolge; nach Rückkehr in die App kein Neuladen; nach Uhr-Haken
 kein `triggerOneShot()`. Neuaufbau in A5.
+
+### Befunde 2026-12-09 (Vorschläge 15 und 9: schneller Build, schnell erfassen)
+
+Beim Lesen des Codes für die Ideenliste gefunden; Basis Commit `80e48aa`.
+
+**Installiert ist der langsame Build.** Die CI baut nur `assembleDebug`; der Debug-Build ist
+`debuggable`, ohne R8 und ohne vorkompilierten App-Code — Compose läuft darin spürbar langsamer
+als im Release-Build. Probe-Build am 2026-12-09: beide Module bauen als Release.
+
+| APK | Debug | Release | Release nur ARM |
+|-----|-------|---------|-----------------|
+| Handy | 87,5 MB | 65,7 MB | ≈ 31,4 MB (nur arm64: ≈ 21,9 MB) |
+| Uhr | 9,4 MB | 1,5 MB | – |
+
+Von den 65,7 MB sind 34,3 MB Bibliotheken für x86/x86_64 (ML-Kit-Texterkennung und
+Barcode-Scanner), die kein Handy braucht. Der Release-Build hätte heute den Paketnamen
+`com.helga.android` — er würde sich **neben** die installierte App `com.helga.android.debug`
+legen statt sie zu ersetzen (Frage 19).
+
+**Kein Baseline-Profil für den App-Code.** `benchmark/` steht nicht in `settings.gradle.kts`
+und zielt zudem auf `com.helga.android`. Die Release-APK enthält nur die Profile der Bibliotheken
+(`assets/dexopt/baseline.prof`, 7,5 KB).
+
+**R8-Vollmodus und Widget-Aktionen.** `gradle.properties` schaltet `android.enableR8.fullMode`
+ein. Glance bringt `-keep public class * extends …ActionCallback` mit — im Vollmodus hält das den
+leeren Konstruktor nicht mehr fest, den Glance per Reflexion aufruft. Eine Widget-Aktion
+(Antippen = abhaken, A8) kann im Release-Build sonst abstürzen.
+
+**Heute-Widget:**
+- `TodayRecipeWidget.kt:38` öffnet bei jeder Aktualisierung eine neue Room-Instanz
+  (`AppDatabase.build`), schließt sie nie und umgeht die Hilt-Instanz.
+- Nichts stößt eine Aktualisierung an (kein `updateAll` im Code). Nach dem Planen zeigt das Widget
+  bis zu einer Stunde lang das alte Rezept (`updatePeriodMillis`).
+- Texte stehen fest im Kotlin-Code („Kein Rezept geplant“).
+- Ein Tipp öffnet die App auf der Startseite statt beim Rezept.
+
+**Teilen und Startweg.** `MainActivity.resolveSharedUrl` akzeptiert nur Text, der mit `http`
+beginnt — „Schau mal: https://…“ aus WhatsApp wird ignoriert, eine geteilte Einkaufsliste als
+Text ebenfalls. Der Startweg wird nur in `onCreate` gelesen; ein Widget-Tipp bei schon offener
+App (`FLAG_ACTIVITY_SINGLE_TOP` → `onNewIntent`) käme nie an.
+
+**Verdacht — Weiterleitung nach der Einrichtung.** `HelgaNavGraph.kt:100` prüft in
+`LaunchedEffect(Unit)` die Route aus der **ersten** Komposition. Die ist noch `null`, weil `NavHost`
+im `Scaffold` erst beim Messen entsteht — die Weiterleitung von der Einrichtungsseite griffe dann
+nie. Folge wäre: Nach einem Kaltstart (App weggewischt, Handy neu gestartet, Update) bleibt die App
+auf der leeren Einrichtungsseite, und ein geteilter Rezept-Link kommt nie im Import an. Nicht auf
+dem Gerät geprüft; A10 stellt die Weiterleitung ohnehin auf `LaunchedEffect(currentRoute)` um.
 
 ### Code-Qualität
 - `items()` ohne `key`: `ShoppingListWearScreen.kt:69` (behoben in A1; Datei existiert seit A3 nicht mehr).
@@ -172,6 +221,34 @@ Bildübersicht in drei Launcher-Formen, einfarbig und auf dem Startbildschirm ge
     Dampffäden auf grünem Verlauf (`#43A047` → `#1B5E20`). Die Uhren-App bekommt dasselbe
     Symbol.
 
+### Fragen „Schneller Build und schnell erfassen“ (2026-12-09)
+
+Anlass: Der Nutzer hat aus der Ideenliste die Vorschläge 15 (Release-Build statt Debug-Build) und
+9 (Schnell erfassen: Widget, App-Kürzel, Teilen, Mikrofon) gewählt — zusammen mit den
+Sync-Vorschlägen 16–18 ([sync](../sync/plan.md), Fragen 8–9). Befunde siehe „Befunde
+2026-12-09“ oben.
+
+19. **Wie soll der Umstieg vom heutigen Debug-Build laufen?** (Favoriten, persönliche Notizen und
+    alle Einstellungen liegen nur auf dem Gerät.)
+    Antwort: **Drüberinstallieren** — der schnelle Build behält den Paketnamen
+    `com.helga.android.debug` und wird einfach über die alte App installiert; alles bleibt
+    erhalten, die Uhr genauso. Zurück zum Debug-Build geht jederzeit ohne Datenverlust.
+20. **Wie sollen geteilte Texte (z. B. „Milch, 2 Zwiebeln und Butter“ aus WhatsApp) und
+    Spracheingaben in der Einkaufsliste landen?**
+    Antwort: **Teilen mit Vorschau, Sprache direkt** — geteilte Texte zeigen erst die erkannten
+    Artikel mit Häkchen, Füllwörter wählt man ab; Gesprochenes landet sofort in der Liste, mit
+    „Rückgängig“.
+
+**Ohne Rückfrage entschieden** (Begründungen in den Entscheidungen vom 2026-12-09):
+- Release nur mit ARM-Bibliotheken (arm64-v8a + armeabi-v7a), Debug behält alle.
+- Baseline-Profil als Regeldatei für den App-Code statt Benchmark-Modul; `benchmark/` entfällt.
+- CI baut Debug **und** Release; Debug bleibt der Rückweg.
+- Einkaufslisten-Widget zeigt dieselbe Liste wie die Uhr (zuletzt am Handy geöffnet, Gänge in
+  Markt-Reihenfolge), nur offene Artikel; Antippen hakt ab; „+“ und Mikrofon öffnen die App.
+- App-Kürzel: „Artikel eintippen“, „Artikel sprechen“, „Wochenplan“ — dynamisch angelegt.
+- Eine Adresse irgendwo im geteilten Text startet den Rezept-Import, sonst Artikel-Vorschau.
+- Spracheingabe über den Sprach-Dialog des Systems; ohne Spracherkennung kein Mikrofon-Knopf.
+
 ## Ziele
 
 - Bons, Statistik und Märkte aus der Hauptnavigation heraus erreichbar machen — für Bons und
@@ -180,8 +257,14 @@ Bildübersicht in drei Launcher-Formen, einfarbig und auf dem Startbildschirm ge
 - Wear-Modul-Umstellung (A3) regulär einplanen: Die Uhr wird aktuell nicht genutzt, **weil**
   die Sideload-Hürde besteht — der Nutzer erwartet vom Umbau genau die Nutzung, die heute
   fehlt (Einkaufsliste auf der Uhr abhaken). Ursache und Wirkung nicht verwechseln.
-- Kein Ausbau bei UI-Tests, Release-Signing oder zusätzlichen Plattform-Anbindungen — kein
-  Bedarf geäußert, aktueller Installationsweg (CI-APK) bleibt bestehen.
+- ~~Kein Ausbau bei UI-Tests, Release-Signing oder zusätzlichen Plattform-Anbindungen — kein
+  Bedarf geäußert, aktueller Installationsweg (CI-APK) bleibt bestehen.~~ **Revidiert am
+  2026-12-09:** UI-Tests und eigener Release-Schlüssel bleiben außen vor, der Installationsweg
+  (CI-APK, Debug-Keystore) auch. Neu gewünscht:
+  - Installiert wird der schnelle Release-Build — über die bestehende App, ohne Datenverlust.
+  - Artikel landen in Sekunden auf der Liste: Widget, App-Kürzel, Teilen aus anderen Apps,
+    Mikrofon.
+  - Das Heute-Widget zeigt immer das aktuell geplante Rezept.
 
 ## Backlog
 
@@ -290,8 +373,32 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
 Umsetzungsplan (gemeinsam mit rezepte A11/A12 und wochenplan A20):
 [../rezepte/A11-sterne-symbol-tageskarten.md](../rezepte/A11-sterne-symbol-tageskarten.md).
 
-_Weitere Aufgaben nach dem Interview. Widget-Nutzung bewusst nicht als Aufgabe aufgenommen —
-bestätigt kaum genutzt, aber kein Änderungswunsch geäußert, nur eine Beobachtung._
+_Widget-Nutzung beim ersten Interview bewusst nicht als Aufgabe aufgenommen — bestätigt kaum
+genutzt, aber kein Änderungswunsch geäußert. Seit 2026-12-09 gewünscht (Vorschlag 9), siehe A8._
+
+**Neu am 2026-12-09** (Vorschläge 15 und 9, Fragen 19–20). Umsetzungsplan gemeinsam mit
+[sync](../sync/plan.md) A5–A9 und [einkaufsliste](../einkaufsliste/plan.md) A8:
+[A7-schneller-build-schlanker-sync-schnell-erfassen.md](A7-schneller-build-schlanker-sync-schnell-erfassen.md).
+
+- [ ] **A7** — Schneller Build (Release) für Handy und Uhr (Frage 19): Paketname bleibt
+      `com.helga.android.debug`, R8 und Ressourcen-Shrinking wie vorhanden, Baseline-Profil-Regeln
+      für den App-Code, nur ARM-Bibliotheken, Keep-Regel mit Konstruktor für Glance-Aktionen,
+      Version und Build-Art in den Einstellungen, CI baut und lädt zusätzlich `app-release-apk`
+      und `wear-release-apk` hoch (Debug bleibt), `benchmark/` entfernen, Installationsanleitung um
+      Umstieg und Rückweg ergänzen · M · Impact hoch
+- [ ] **A8** — Widget „Einkaufsliste“ und Heute-Widget reparieren: neues Widget mit der aktiven
+      Liste (dieselbe Quelle wie die Uhr), offene Artikel nach Gang, Antippen hakt ab, „+“ öffnet
+      die Schnelleingabe, Mikrofon die Spracheingabe, Kopfzeile die Liste. Beide Widgets lesen
+      über Hilt statt eine zweite Datenbank zu öffnen, aktualisieren sich sofort bei Änderungen,
+      Texte kommen aus `strings.xml`, ein Tipp aufs Heute-Widget öffnet das Rezept · M · Impact hoch
+- [ ] **A9** — App-Kürzel beim langen Drücken aufs App-Symbol: „Artikel eintippen“, „Artikel
+      sprechen“, „Wochenplan“ · S · Impact mittel
+- [ ] **A10** — Text teilen → Artikel (Frage 20): geteilter Text ohne Adresse öffnet eine Vorschau
+      der erkannten Artikel mit Häkchen und Zielliste, „Hinzufügen“ legt die gewählten an; eine
+      Adresse irgendwo im Text startet wie bisher den Rezept-Import. Gemeinsamer Startweg für
+      Teilen, Kürzel und Widget, der auch bei schon offener App greift und sich bei einer Drehung
+      oder beim Öffnen aus „Zuletzt verwendet“ nicht wiederholt; die Weiterleitung nach der
+      Einrichtung prüft bei jedem Routenwechsel neu (Verdacht siehe Befunde) · M · Impact hoch
 
 ## Entscheidungen
 
@@ -309,3 +416,12 @@ bestätigt kaum genutzt, aber kein Änderungswunsch geäußert, nur eine Beobach
 | 2026-12-05 | wear-compose 1.2.0 → 1.4.1 (nicht 1.7) | 1.4 bringt Lünetten-Scrollen in `ScalingLazyColumn` mit und passt zum vorhandenen Compose-BOM (1.7.x); 1.5+ würde ein BOM-Upgrade für die ganze App erzwingen |
 | 2026-12-05 | Weiterhin Sideload statt Play Store | Passt zum CI-Artefakt-Installationsweg; CI liefert ab A5 beide APKs, Anleitung in `doku/wear-installation.md` |
 | 2026-12-06 | App-Symbol „Kochtopf mit Dampf" mit einfarbiger Ebene, Handy und Uhr gleich; nur Vektoren, keine PNG-Mipmaps | Frage 18; `minSdk 26` in beiden Modulen — adaptive Symbole gibt es ab API 26, PNG-Fallbacks würden nie benutzt |
+| 2026-12-09 | Release-Build behält den Paketnamen `com.helga.android.debug` (Handy und Uhr) | Frage 19: Drüberinstallieren ohne Datenverlust — Favoriten, Notizen und Einstellungen liegen nur auf dem Gerät. Gleicher Name und gleiche Signatur halten die Uhr-Verbindung; Rückweg zum Debug-Build jederzeit |
+| 2026-12-09 | Release-APK nur mit ARM-Bibliotheken (arm64-v8a + armeabi-v7a), Debug mit allen | 65,7 → ≈ 31 MB; kein Handy braucht x86. Nur arm64 (≈ 22 MB) würde ältere 32-Bit-Handys ausschließen; der Debug-Build bleibt emulatortauglich |
+| 2026-12-09 | Baseline-Profil als Regeldatei `app/src/main/baseline-prof.txt`, `benchmark/` wird entfernt | Das Modul war nie eingebunden; ein Profil-Generator braucht Emulator oder Gerät, die CI hat keins. Regeln mit Platzhaltern kompilieren den App-Code beim Installieren vor |
+| 2026-12-09 | CI baut und lädt Debug **und** Release hoch | Fehlt im Release-Build durch R8 etwas, ist die Debug-APK desselben Stands der sofortige Rückweg |
+| 2026-12-09 | Ziel „Kein Ausbau bei Release-Signing und Plattform-Anbindungen“ teilweise aufgehoben | Nutzerwunsch (Vorschläge 15 und 9). Der Debug-Keystore bleibt, ebenso der Installationsweg |
+| 2026-12-09 | Geteilter Text → Vorschau mit Häkchen; Gesprochenes → direkt mit „Rückgängig“ | Frage 20. Chat-Texte enthalten Füllwörter, Gesprochenes ist kurz und gezielt |
+| 2026-12-09 | App-Kürzel dynamisch (`ShortcutManagerCompat`) statt `shortcuts.xml` | Statische Kürzel brauchen den Paketnamen fest im XML; dynamische zielen direkt auf `MainActivity` |
+| 2026-12-09 | Spracheingabe über den Sprach-Dialog des Systems (`RecognizerIntent`) | Keine Mikrofon-Berechtigung nötig, nutzt die Offline-Sprachpakete des Geräts; ohne Spracherkennung erscheint kein Knopf |
+| 2026-12-09 | Glance-Aktionen bekommen eine eigene Keep-Regel mit `<init>()` | R8-Vollmodus hält bei Glances eigener Regel den leeren Konstruktor nicht fest |

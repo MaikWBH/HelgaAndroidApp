@@ -3,12 +3,11 @@
 Routing-Einstieg für die Feature-für-Feature-Verbesserung. Diese Datei ist die **einzige
 Stelle mit Gesamtstatus**; der inhaltliche Stand liegt jeweils im `plan.md` des Bereichs.
 
-**Stand:** 2026-12-07 · **Basis:** DB v38, 131 Kotlin-Dateien (app-Modul; seit plattform A3 dazu
-ein eigenständiges `:wear`-Gradle-Modul, 4 Kotlin-Dateien), 25 Room-Entities — alle elf
-Bereiche interviewt
+**Stand:** 2026-12-09 · **Basis:** DB v38, 137 Kotlin-Dateien (app-Modul; dazu `:wear` mit 8 und
+`:wear-protocol` mit 1 Kotlin-Datei), 25 Room-Entities — alle elf Bereiche interviewt
 
-➡️ **Womit anfangen?** [ROADMAP.md](ROADMAP.md) sortiert alle 58 offenen Punkte nach
-Dringlichkeit und Aufwand — Quick Wins zuerst.
+➡️ **Womit anfangen?** [ROADMAP.md](ROADMAP.md) — offen ist nur der Nachtrag vom 2026-12-09
+(schneller Build, schlanker Sync, schnell erfassen: 10 Punkte, ein gemeinsamer Plan).
 
 ---
 
@@ -38,20 +37,23 @@ Ein Bereich, der zu groß wird, darf aufgeteilt werden — dann neuen Ordner nac
 
 | # | Bereich | Plan | Interview | Aufgaben | Priorität |
 |---|---------|------|-----------|----------|-----------|
-| 1 | Einkaufsliste | [einkaufsliste](einkaufsliste/plan.md) | erledigt | 2 offen (4 erledigt) | ⭐⭐⭐ |
+| 1 | Einkaufsliste | [einkaufsliste](einkaufsliste/plan.md) | erledigt | 1 offen (6 erledigt) | ⭐⭐⭐ |
 | 2 | Rezepte | [rezepte](rezepte/plan.md) | erledigt | 0 offen (12 erledigt) | ⭐⭐⭐ |
 | 3 | Wochenplan | [wochenplan](wochenplan/plan.md) | erledigt | 0 offen (18 erledigt) | ⭐⭐⭐ |
-| 4 | Bons & Kosten | [bons-kosten](bons-kosten/plan.md) | erledigt | 1 offen (3 erledigt) | ⭐⭐ |
-| 5 | KI | [ki](ki/plan.md) | erledigt | 1 offen (3 erledigt) | ⭐⭐ |
+| 4 | Bons & Kosten | [bons-kosten](bons-kosten/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
+| 5 | KI | [ki](ki/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
 | 6 | Nährwerte & Allergene | [naehrwerte](naehrwerte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
 | 7 | Märkte & Gänge | [maerkte](maerkte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |
-| 8 | Statistik | [statistik](statistik/plan.md) | erledigt | 1 offen (2 erledigt) | ⭐ |
-| 9 | Sync | [sync](sync/plan.md) | erledigt | 1 offen (3 erledigt) | ⭐⭐ |
+| 8 | Statistik | [statistik](statistik/plan.md) | erledigt | 0 offen (3 erledigt) | ⭐ |
+| 9 | Sync | [sync](sync/plan.md) | erledigt | 5 offen (4 erledigt) | ⭐⭐ |
 | 10 | Einstellungen & Onboarding | [einstellungen](einstellungen/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |
-| 11 | Plattform-Integration | [plattform](plattform/plan.md) | erledigt | 0 offen (6 erledigt) | ⭐ |
+| 11 | Plattform-Integration | [plattform](plattform/plan.md) | erledigt | 4 offen (6 erledigt) | ⭐ |
 
 **Alle Interviews abgeschlossen** (2026-08-30). Die Reihenfolge der Umsetzung steht jetzt in
 [ROADMAP.md](ROADMAP.md); die Bereichspläne bleiben die Heimat der Details und der Statuspflege.
+
+_Statusspalte am 2026-12-09 nachgezogen: Bei Einkaufsliste, Bons & Kosten, KI, Statistik und Sync
+stand noch „offen“, obwohl alle Aufgaben abgehakt waren._
 
 ---
 
@@ -87,6 +89,8 @@ Gilt für alle Pläne, hier einmal zentral festgehalten statt elfmal wiederholt:
 | `contentDescription = null` | Durchsicht abgeschlossen (plattform A2): 27 von 82 Stellen waren unbeschriftete Bedienelemente, jetzt beschriftet; verbleibende 55 bewusst dekorativ/redundant | [ux-accessibility](../guidelines/ux-accessibility.md) |
 | Nicht gesyncte Entities | 0 von 23 — behoben: `OffProductEntity` jetzt an `SyncEngine` angebunden (naehrwerte A2), `WeekplanTemplateEntity`/`WeekplanTemplateEntryEntity` per wochenplan A1 komplett entfernt statt angebunden | [sync-patterns](../guidelines/sync-patterns.md) |
 | Benachrichtigungen wirkungslos | `POST_NOTIFICATIONS` fehlt im Manifest und wird nie zur Laufzeit angefragt — bei `targetSdk 35` verwirft Android 13+ jede Zustellung. Betrifft die fertigen Einkaufstag- und Koch-Erinnerungen; Aufgabe in [plattform](plattform/plan.md) A4 | – |
+| Datenverlust im Sync (gefunden 2026-12-09) | Der Sync-Cursor kann Änderungen eines anderen Geräts überspringen; Favorit und Notizen eines Rezepts gehen bei einem Abgleich verloren. Aufgaben in [sync](sync/plan.md) A7 und A9 | [sync-patterns](../guidelines/sync-patterns.md) |
+| Installiert ist der Debug-Build (gefunden 2026-12-09) | CI baut nur `assembleDebug`: ohne R8, ohne vorkompilierten Code, 87,5 MB. Aufgabe in [plattform](plattform/plan.md) A7 | – |
 
 ## Bewusst offene Punkte
 

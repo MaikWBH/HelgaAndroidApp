@@ -1,6 +1,6 @@
 # Feature: Sync
 
-> **Status:** Interview erledigt · **Aufgaben:** 1 offen (3 erledigt) · **Stand:** 2026-08-31 · **Priorität:** ⭐⭐
+> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 5 offen (4 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
 
 Bidirektionaler Abgleich mit dem Homeserver, Last-Write-Wins. Kein eigener Screen, aber
 Grundlage aller anderen Bereiche — und der einzige Bereich mit vorhandenen Tests.
@@ -70,6 +70,48 @@ entfernt statt angebunden, `OffProductEntity` per naehrwerte A2 angebunden. Dami
 alle 23 verbliebenen Entities angebunden (0 offene Lücken), und `SyncCompletenessTest.kt`
 (Backlog A1 hier) bewacht das automatisch für künftige neue Entities.
 
+### Befunde 2026-12-09 (Vorschläge 16–18: Bilder, schlanker Sync, Aufräumen)
+
+Beim Lesen des Codes für die Ideenliste gefunden; Basis Commit `80e48aa`.
+
+**Bug — Cursor überspringt fremde Änderungen.** `SyncEngine.kt:109` speichert
+`maxOf(pull.serverTs, pushResponse.serverTs)`. Der Server vergibt pro Push genau eine neue
+Commit-Nummer (`server/app/sync.py:176`). Schiebt ein anderes Gerät zwischen unserem Pull und
+unserem Push etwas hoch, bekommt es eine Nummer zwischen beiden Werten — unser Cursor springt
+darüber, und diese Änderungen kommen auf diesem Gerät **nie** an (erst nach einer
+Neuinstallation). Das Fenster ist kurz, wird aber bei zwei aktiven Handys (Frage 2) mit jedem Sync
+erneut geöffnet. Bereits übersprungene Datensätze lassen sich nur durch einen einmaligen
+Voll-Abgleich zurückholen.
+
+**Bug — Favorit und persönliche Notizen gehen verloren.** `RecipeDto.toEntity()`
+(`SyncEngine.kt:293`) setzt `isFavorite`, `personalNotes` und `localImageUri` nicht — sie fallen
+beim Übernehmen einer neueren Server-Version auf den Standardwert zurück. Ein Stern auf dem einen
+Handy (Bewertung ändert `updatedAt`) löscht also auf dem anderen Handy Favorit und Notizen dieses
+Rezepts. Gleiches gilt für `localImageUri` bei Bons (`ReceiptDto.toEntity()`, `:537`): ein noch
+nicht hochgeladenes Foto verliert seinen Upload-Auftrag. Der Server kennt Favorit und Notizen gar
+nicht (`TABLE_COLUMNS` und `RecipeRecord` ohne diese Felder).
+
+**Datenvolumen und Laufzeit:**
+- Jede Schreibaktion (88 Aufrufstellen von `triggerOneShot()`) startet sofort die Kette Sync →
+  Upload → Download mit `REPLACE` (`SyncScheduler.kt:42`). Zehn Haken im Laden = bis zu zehn
+  Abgleiche.
+- Jeder Abgleich schickt einen Push, auch ohne Änderungen (`SyncEngine.kt:104-105`), und der Server
+  zählt dafür die Commit-Nummer hoch.
+- `applyServerChanges` (`SyncEngine.kt:119`) liest bei jedem Pull **und** jedem Push-Ergebnis die
+  Zeitstempel aller 25 Tabellen, auch wenn der Server für die Tabelle nichts geschickt hat.
+- `/api/sync` antwortet unkomprimiert. JSON mit vielen gleichen Feldnamen schrumpft mit GZip
+  stark (Probe mit 200 Rezepten: 836 KB → 112 KB, Faktor 7,5); OkHttp entpackt das ohne
+  Code-Änderung, sobald der Server es schickt.
+- `ImageDownloadWorker` fordert bei **jedem** Lauf der Kette jedes Rezept- und Bon-Bild erneut an
+  (`loader.execute()` je Bild). Der Coil-Lader in `HelgaApp.kt:63` beachtet die Cache-Header des
+  Servers; `FileResponse` schickt keine Gültigkeitsdauer, also fragt Coil bei jedem Bild erneut
+  beim Server nach. Die Dateinamen sind UUIDs (`server/app/main.py:133`) — ein Bild ändert sich
+  unter seinem Namen nie, darf also unbegrenzt aus dem Cache kommen.
+
+**Löschmarker wachsen unbegrenzt.** Gelöschte Datensätze bleiben als `deleted = 1` für immer in
+Room — nur Bons haben eine eigene Aufbewahrungsfrist. Jede Liste, jeder abgehakte und gelöschte
+Artikel bleibt auf dem Handy liegen und wird bei Abfragen mitgeschleppt.
+
 ## Fragen
 
 **Aus dem Einkaufslisten-Interview:** Sync-Geschwindigkeit und Datenvolumen sind dem Nutzer
@@ -101,6 +143,24 @@ datensparsam sein. Als Priorität für dieses Interview vermerkt.
    gelöst (Coil-Fallback aufs Server-Bild, siehe Ist-Analyse) — es fehlt der proaktive
    Offline-Download für ein neues/zweites Gerät.
 
+### Nachfragen „Sync schlanker" (2026-12-09)
+
+Anlass: Der Nutzer hat aus der Ideenliste die Vorschläge 16 (Bilder nicht bei jedem Sync neu
+laden), 17 (Sync schlanker) und 18 (Gelöschtes endgültig aufräumen) gewählt. Befunde siehe
+„Befunde 2026-12-09" oben.
+
+8. **Wo sollen gelöschte Einträge endgültig aufgeräumt werden?** (Die Server-Regeln verbieten
+   endgültiges Löschen, weil ein Gerät, das lange offline war, sonst Löschungen verpasst.)
+   Antwort: **Nur auf dem Handy** — gelöschte Einträge verschwinden 30 Tage nach dem
+   erfolgreichen Sync endgültig vom Handy; der Server behält seine Löschmarker.
+9. **Favorit und persönliche Notizen gehen bei einem Abgleich verloren — mit in den Plan?**
+   Antwort: **Ja, mitsyncen** — Favorit und Notizen gehen über den Server auf alle Geräte und
+   überleben jeden Abgleich; ein Favorit gilt dann für alle Geräte.
+
+**Ohne Rückfrage entschieden** (technisch, siehe Entscheidungen vom 2026-12-09): Cursor-Fix ohne
+Server-Änderung, GZip nur für `/api/sync`, Schreib-Syncs 2 s bündeln, Bilder unbegrenzt aus dem
+Cache, einmalige Zusammenführung von Favoriten und Notizen als Vereinigung.
+
 ## Ziele
 
 - App-Foreground-Sync-Trigger ergänzen — schließt die Lücke zwischen der `CLAUDE.md`-Doku und
@@ -109,8 +169,16 @@ datensparsam sein. Als Priorität für dieses Interview vermerkt.
   „neue Entity, Sync-Anschluss vergessen" nicht wiederholt.
 - Bilder proaktiv im Hintergrund herunterladen, damit sie auch offline auf einem neuen Gerät
   verfügbar sind, statt nur bei Bedarf live vom Server geladen zu werden.
-- Bestehende Sync-Mechanik (LWW, Connectivity-Trigger, periodischer Worker, Datensparsamkeit)
-  unverändert lassen — kein bewusster Datenverlust bekannt, Server ist dauerhaft erreichbar.
+- ~~Bestehende Sync-Mechanik (LWW, Connectivity-Trigger, periodischer Worker, Datensparsamkeit)
+  unverändert lassen — kein bewusster Datenverlust bekannt, Server ist dauerhaft erreichbar.~~
+  **Revidiert am 2026-12-09:** LWW, Trigger und periodischer Worker bleiben, aber der Ablauf wird
+  schlanker und zwei Datenverlust-Fehler werden behoben (Befunde 2026-12-09):
+  - Kein Gerät verpasst mehr Änderungen eines anderen (Cursor-Fix + einmaliger Voll-Abgleich).
+  - Favorit und Notizen sind auf allen Geräten gleich und gehen nie mehr verloren.
+  - Ein Abgleich ohne Änderungen kostet nur einen kleinen, komprimierten Pull — kein Push, keine
+    Bild-Anfragen, keine Zeitstempel-Abfragen für unberührte Tabellen.
+  - Tipp-Serien (Abhaken im Laden) werden zu einem Abgleich gebündelt.
+  - Gelöschtes verschwindet 30 Tage nach dem Sync vom Handy; der Server bleibt unverändert sicher.
 
 ## Backlog
 
@@ -168,7 +236,38 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
   authentifizierten `ImageLoader` wie die App (Coil-Singleton über `HelgaApp.newImageLoader()`,
   X-Api-Key-Header bereits verdrahtet).
 
-_Weitere Aufgaben nach dem Interview._
+**Neu am 2026-12-09** (Vorschläge 16–18 und Frage 9). Reihenfolge der Umsetzung: A7 → A9 → A6 →
+A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
+[../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md](../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md).
+
+- [ ] **A5** — Bilder nur einmal laden: Coil-Lader mit `respectCacheHeaders(false)` (Bildnamen sind
+      UUIDs, der Inhalt ändert sich nie); `ImageDownloadWorker` überspringt Bilder, die schon im
+      Disk-Cache liegen (`diskCache.openSnapshot(url)`), lädt fehlende ohne Speicher-Cache und
+      wiederholt nur bei Netzfehlern, nicht bei einem fehlenden Bild (HTTP 404); der Server
+      schickt für `/api/images/*` `Cache-Control: private, max-age=31536000, immutable` · S ·
+      Impact hoch
+- [ ] **A6** — Sync schlanker: `/api/sync` antwortet GZip-komprimiert, wenn der Client es anbietet
+      (nur dieser Endpunkt, die KI-Streams bleiben unberührt); kein Push ohne Änderungen;
+      Zeitstempel nur für Tabellen lesen, für die der Server etwas geschickt hat;
+      `triggerOneShot()` startet erst nach 2 s Ruhe (Tipp-Serien → ein Abgleich), Vordergrund,
+      Netzwechsel und „Jetzt synchronisieren" laufen sofort über das neue `triggerNow()` · M ·
+      Impact hoch
+- [ ] **A7** — Cursor-Bug beheben: neuer Cursor = Push-Nummer nur, wenn sie direkt auf die
+      Pull-Nummer folgt (dann lag kein fremder Commit dazwischen), sonst die Pull-Nummer; ohne Push
+      gilt die Pull-Nummer. `SYNC_PROTOCOL_VERSION` 1 → 2: jedes Gerät holt einmal alles neu und
+      damit auch bisher übersprungene Datensätze · S · **Impact hoch** (Datenverlust)
+- [ ] **A8** — Löschmarker auf dem Handy aufräumen (Frage 8): Datensätze mit `deleted = 1`,
+      `dirty = 0` und `updatedAt` älter als 30 Tage endgültig löschen, in allen 25 gesyncten
+      Tabellen, höchstens einmal am Tag im `SyncWorker`; die Bilddatei eines so gelöschten Rezepts
+      oder Bons auf dem Handy wird mit entfernt. Server unverändert. Test gegen vergessene Tabellen
+      nach dem Muster von `SyncCompletenessTest` · M · Impact mittel
+- [ ] **A9** — Favorit und persönliche Notizen mitsyncen (Frage 9): Server-Spalten `is_favorite`
+      und `personal_notes` (fehlen die Felder in einem Push — alte App —, bleibt der Serverwert
+      erhalten); `RecipeDto` mit beiden Feldern; beim Übernehmen einer Server-Version bleibt das
+      rein lokale `localImageUri` erhalten (Rezepte und Bons). Einmalige Zusammenführung beim
+      ersten Sync nach dem Update: Favorit = lokal **oder** Server, Notizen — ist eine Seite leer,
+      gilt die andere, zwei verschiedene Texte werden untereinander zusammengefügt; danach
+      normales LWW · M · **Impact hoch** (Datenverlust)
 
 ## Entscheidungen
 
@@ -178,3 +277,11 @@ _Weitere Aufgaben nach dem Interview._
 | 2026-08-30 | Automatisierte Sync-Vollständigkeitsprüfung wird eingeführt | Verhindert Wiederholung des „vergessene Entity"-Musters |
 | 2026-08-30 | Bilder bekommen einen proaktiven Download-Mechanismus | Nutzer legt Wert auf Bilder auf allen Geräten, auch offline |
 | 2026-08-30 | Konflikt-Sichtbarkeit (Frage 5 aus der urspr. Liste) bleibt wie bisher still per LWW | Kein bewusster Datenverlust bekannt, kein Bedarf an sichtbarer Konfliktauflösung geäußert |
+| 2026-12-09 | Gelöschtes nur auf dem Handy endgültig entfernen: 30 Tage nach dem Sync, nur `dirty = 0`; Server behält Löschmarker | Frage 8. Ein Gerät, das lange offline war, bekommt jede Löschung trotzdem; Server-Regel „nie physisch löschen" bleibt |
+| 2026-12-09 | Favorit und Notizen werden gesynct; beim ersten Sync nach dem Update einmalig vereinigt | Frage 9. Beide Handys haben heute eigene Favoriten — beim Umstieg soll keines etwas verlieren |
+| 2026-12-09 | Push-Felder `is_favorite`/`personal_notes` sind auf dem Server optional, fehlend = Serverwert behalten | Ein Handy mit der alten App würde sonst bei jeder Rezeptänderung den Favoriten auf dem Server löschen |
+| 2026-12-09 | Cursor-Fix nur in der App: Push-Nummer übernehmen, wenn sie = Pull-Nummer + 1 ist | Der Server zählt pro Push genau +1 (`sync.py:176`), also beweist die Lücke von 1, dass kein fremder Commit dazwischen lag. Kein Server-Update nötig |
+| 2026-12-09 | Sync-Protokoll 2 erzwingt einmal einen Voll-Abgleich | Nur so kommen Datensätze zurück, die der alte Cursor schon übersprungen hat. Mit GZip (A6) kostet das einmalig wenig |
+| 2026-12-09 | GZip nur im Endpunkt `/api/sync`, keine `GZipMiddleware` | Die Middleware von Starlette 0.41 puffert auch SSE-Antworten — KI-Texte kämen nicht mehr Stück für Stück |
+| 2026-12-09 | Schreibaktionen starten den Sync nach 2 s Ruhe; Vordergrund, Netzwechsel und „Jetzt synchronisieren" sofort | Tipp-Serien werden ein Abgleich; der Vorfall „Liste kommt spät an" (Frage 4) bleibt behoben, weil der Vordergrund-Sync sofort läuft |
+| 2026-12-09 | Bilder dürfen unbegrenzt aus dem Cache kommen | Bildnamen sind UUIDs, ein Bild ändert sich unter seinem Namen nie |

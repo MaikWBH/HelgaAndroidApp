@@ -1,6 +1,6 @@
 # Feature: Einkaufsliste
 
-> **Status:** Interview erledigt · **Aufgaben:** 2 offen (4 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-08-30 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · **Aufgaben:** 1 offen (6 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐⭐
 
 Erster Bottom-Nav-Tab und Endpunkt des Kernablaufs Rezept → Wochenplan → Einkauf.
 
@@ -200,6 +200,19 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       (Paketname der Uhr-App ≠ Handy-App, Data Layer verbindet sie deshalb nicht) — Neuaufbau mit
       allen Uhr-Wünschen in [plattform](../plattform/plan.md) A5.
 
+**Neu am 2026-12-09** (Vorschlag 9 „Schnell erfassen“, Frage 20 in
+[plattform](../plattform/plan.md)). Die anderen neuen Wege in die Liste — Widget, App-Kürzel und
+Teilen aus anderen Apps — stehen in plattform A8–A10; alle nutzen denselben Zerleger für
+Freitext. Umsetzungsplan:
+[../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md](../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md).
+
+- [ ] **A8** — Spracheingabe in der Schnelleingabe: Mikrofon-Knopf im leeren Eingabefeld (an der
+      Stelle des „+“), Sprach-Dialog des Systems auf Deutsch. Das Gesprochene wird in Artikel
+      zerlegt („Milch, zwei Liter Wasser und Brot“ → drei Artikel, Zahlwörter werden zur Menge)
+      und landet **direkt** in der aktiven Liste, mit Gang-Zuordnung wie beim Tippen; eine Meldung
+      „3 Artikel hinzugefügt“ bietet „Rückgängig“. Ohne Spracherkennung auf dem Gerät kein Knopf ·
+      M · Impact mittel
+
 ## Entscheidungen
 
 | Datum | Entscheidung | Begründung |
@@ -210,3 +223,5 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
 | 2026-08-22 | Offline-Pflicht für die Einkaufsliste bestätigt; Sync-Effizienz (Geschwindigkeit, Datenvolumen) als Priorität festgehalten | Interview: nicht verhandelbare Anforderung |
 | 2026-08-22 | A4 umgesetzt: `LaunchedEffect(Unit)` in `HelgaNavGraph.kt` prüft jetzt zuerst `currentRoute == ROUTE_ONBOARDING`, bevor navigiert wird | Kleinster Eingriff, der die Zwangsnavigation auf den echten Erststart begrenzt, ohne Backstack-Restaurierung anzufassen |
 | 2026-08-22 | A5 umgesetzt: neue `searchItemNames`/`searchIngredientNames`-Queries in `ShoppingDao`/`RecipeDao`, `suggestItems()` kombiniert lokale Treffer mit einem auf 1,5 s begrenzten Server-Aufruf (`withTimeoutOrNull`) | Globaler OkHttp-Timeout (15 s, `NetworkModule.kt`) bewusst nicht angetastet, da er Sync/KI/Bild-Upload mitbeträfe; lokale lösung deckt den Offline-Fall vollständig ab |
+| 2026-12-09 | Gesprochene Artikel landen direkt in der Liste, mit „Rückgängig“ | Frage 20 in plattform: Gesprochenes ist kurz und gezielt, eine Vorschau wäre ein Tipp zu viel |
+| 2026-12-09 | Ein gemeinsamer Freitext-Zerleger für Sprache, Teilen und Widget | Gleiche Regeln überall (Trennung an Komma, Zeilen, „und“; Zahlwörter → Menge), nur einmal zu testen |

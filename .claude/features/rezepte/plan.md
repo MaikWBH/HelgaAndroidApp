@@ -113,6 +113,11 @@ testbar — die Schrittparsing-Regeln des Timers ebenso.
 behandelt statt über `SyncDao` — funktioniert, bricht aber das Muster aus
 [sync-patterns](../../guidelines/sync-patterns.md). Vereinheitlichen oder bewusst dokumentieren.
 
+**Gefunden am 2026-12-09:** Favorit (`isFavorite`) und persönliche Notizen (`personalNotes`)
+werden nicht gesynct und gehen auf einem Gerät verloren, sobald dort eine neuere Server-Version
+des Rezepts ankommt (z. B. nach einer Bewertung auf dem anderen Handy). Behebung und Sync beider
+Felder in [sync](../sync/plan.md) A9.
+
 ## Offene Fragen
 
 1. ~~Findest du ein Rezept über die Suche schnell genug, oder ist das Suchfeld zu versteckt?~~
