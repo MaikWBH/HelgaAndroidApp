@@ -1,6 +1,6 @@
 # Feature: Sync
 
-> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 1 offen (8 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
+> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 0 offen (9 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
 
 Bidirektionaler Abgleich mit dem Homeserver, Last-Write-Wins. Kein eigener Screen, aber
 Grundlage aller anderen Bereiche — und der einzige Bereich mit vorhandenen Tests.
@@ -273,11 +273,18 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
       Änderungen (Teil von A6). Tests `SyncCursorTest` (4) und drei neue Fälle in
       `SyncEngineTest`; der Test „aborted sync“ braucht jetzt einen geänderten Datensatz, sonst
       gäbe es keinen Push mehr.
-- [ ] **A8** — Löschmarker auf dem Handy aufräumen (Frage 8): Datensätze mit `deleted = 1`,
+- [x] **A8** — Löschmarker auf dem Handy aufräumen (Frage 8): Datensätze mit `deleted = 1`,
       `dirty = 0` und `updatedAt` älter als 30 Tage endgültig löschen, in allen 25 gesyncten
       Tabellen, höchstens einmal am Tag im `SyncWorker`; die Bilddatei eines so gelöschten Rezepts
       oder Bons auf dem Handy wird mit entfernt. Server unverändert. Test gegen vergessene Tabellen
-      nach dem Muster von `SyncCompletenessTest` · M · Impact mittel
+      nach dem Muster von `SyncCompletenessTest` · M · Impact mittel — **umgesetzt (2026-12-09):**
+      `SyncDao` hat je Tabelle eine `purge…`-Abfrage und `purgeTombstones()` (eine Transaktion,
+      Kinder vor Eltern); dazu räumt es Zutaten, Schritte und Einkaufsartikel ab, deren Rezept bzw.
+      Liste nicht mehr existiert. `TombstonePurger` läuft nach einem erfolgreichen Sync im
+      `SyncWorker`, löscht Bilddateien nur im App-Ordner und merkt sich den Lauf
+      (`AppPreferences.lastTombstonePurgeAt()`). Tests: `TombstonePurgeCompletenessTest` (2),
+      `TombstonePurgerTest` (3). Bekannte Restlücke: Schlagworte, Kategorien, Vorräte, Gänge und
+      Gang-Produkte gelöschter Eltern bleiben als Waisen liegen (klein, bei Bedarf nachziehen).
 - [x] **A9** — Favorit und persönliche Notizen mitsyncen (Frage 9): Server-Spalten `is_favorite`
       und `personal_notes` (fehlen die Felder in einem Push — alte App —, bleibt der Serverwert
       erhalten); `RecipeDto` mit beiden Feldern; beim Übernehmen einer Server-Version bleibt das

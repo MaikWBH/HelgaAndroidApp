@@ -22,6 +22,7 @@ class SyncWorker @AssistedInject constructor(
     private val statusHolder: SyncStatusHolder,
     private val preferences: AppPreferences,
     private val receiptRepository: ReceiptRepository,
+    private val tombstonePurger: TombstonePurger,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -37,6 +38,10 @@ class SyncWorker @AssistedInject constructor(
             val outcome = syncEngine.runFullSync()
             statusHolder.update(SyncStatus.Success(outcome.serverTs))
             Timber.i("Sync ok: pulled=${outcome.pulled} pushed=${outcome.pushed}")
+            // sync A8: erst nach einem erfolgreichen Abgleich – nur dann hat der Server alle
+            // Löschungen. Ein Fehler beim Aufräumen macht den Sync nicht ungültig.
+            runCatching { tombstonePurger.purgeIfDue() }
+                .onFailure { Timber.w(it, "Aufräumen der Löschmarker fehlgeschlagen") }
             Result.success()
         } catch (io: IOException) {
             Timber.w(io, "Sync offline")

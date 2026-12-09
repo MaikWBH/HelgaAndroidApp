@@ -113,6 +113,13 @@ class AppPreferences @Inject constructor(
         ds.edit { it[KEY_RECIPE_EXTRAS_MERGED] = true }
     }
 
+    /** sync A8: Zeitpunkt des letzten Aufräumens der Löschmarker (0 = noch nie). */
+    suspend fun lastTombstonePurgeAt(): Long = ds.data.first()[KEY_LAST_TOMBSTONE_PURGE_AT] ?: 0L
+
+    suspend fun saveTombstonePurgeAt(ts: Long) {
+        ds.edit { it[KEY_LAST_TOMBSTONE_PURGE_AT] = ts }
+    }
+
     /**
      * Einmalige Migration auf das server_seq-basierte Sync-Protokoll.
      * Setzt den Cursor einmalig auf 0, damit ein voller Re-Pull alle Einträge
@@ -220,6 +227,7 @@ class AppPreferences @Inject constructor(
         val KEY_LAST_SYNC_TS = longPreferencesKey("last_sync_ts")
         val KEY_SYNC_PROTOCOL = intPreferencesKey("sync_protocol_version")
         val KEY_RECIPE_EXTRAS_MERGED = booleanPreferencesKey("recipe_extras_merged")
+        val KEY_LAST_TOMBSTONE_PURGE_AT = longPreferencesKey("last_tombstone_purge_at")
         val KEY_WEEKPLAN_DAYS = intPreferencesKey("weekplan_days")
         val KEY_SHOPPING_DAY = intPreferencesKey("shopping_day")
         val KEY_DEFAULT_SHOPPING_LIST_ID = stringPreferencesKey("default_shopping_list_id")

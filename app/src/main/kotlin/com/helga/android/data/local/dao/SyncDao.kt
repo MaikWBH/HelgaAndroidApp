@@ -2,6 +2,7 @@ package com.helga.android.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 
 /**
  * Liefert die `updatedAt`-Werte aller Einträge einer Tabelle in einem Rutsch.
@@ -93,6 +94,139 @@ interface SyncDao {
 
     @Query("SELECT id, updatedAt FROM weekplan_day_marker_assignments")
     suspend fun weekplanDayMarkerAssignmentTimestamps(): List<TimestampRow>
+
+    // ── Löschmarker aufräumen (sync A8) ─────────────────────────────────────────
+    // Endgültig gelöscht wird nur, was der Server schon hat (dirty = 0) und älter als die
+    // Frist ist. Der Server behält seine Löschmarker, damit andere Geräte sie noch bekommen.
+
+    @Query("DELETE FROM recipe_ingredients WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeIngredients(cutoff: Long): Int
+
+    @Query("DELETE FROM recipe_instructions WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeInstructions(cutoff: Long): Int
+
+    @Query("DELETE FROM recipe_tags WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeTags(cutoff: Long): Int
+
+    @Query("DELETE FROM recipe_categories WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeCategories(cutoff: Long): Int
+
+    @Query("DELETE FROM recipes WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeRecipes(cutoff: Long): Int
+
+    @Query("DELETE FROM shopping_items WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeShoppingItems(cutoff: Long): Int
+
+    @Query("DELETE FROM shopping_list_staples WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeStaples(cutoff: Long): Int
+
+    @Query("DELETE FROM shopping_lists WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeShoppingLists(cutoff: Long): Int
+
+    @Query("DELETE FROM aisle_products WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeAisleProducts(cutoff: Long): Int
+
+    @Query("DELETE FROM store_aisles WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeStoreAisles(cutoff: Long): Int
+
+    @Query("DELETE FROM stores WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeStores(cutoff: Long): Int
+
+    @Query("DELETE FROM quick_emojis WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeQuickEmojis(cutoff: Long): Int
+
+    @Query("DELETE FROM weekplan_recipes WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeWeekplanRecipes(cutoff: Long): Int
+
+    @Query("DELETE FROM weekplan_extras WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeWeekplanExtras(cutoff: Long): Int
+
+    @Query("DELETE FROM weekplan_day_marker_assignments WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeWeekplanDayMarkerAssignments(cutoff: Long): Int
+
+    @Query("DELETE FROM weekplan_days WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeWeekplanDays(cutoff: Long): Int
+
+    @Query("DELETE FROM weekplan_day_markers WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeWeekplanDayMarkers(cutoff: Long): Int
+
+    @Query("DELETE FROM weekplan_settings WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeWeekplanSettings(cutoff: Long): Int
+
+    @Query("DELETE FROM weekplan_constraints WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeWeekplanConstraints(cutoff: Long): Int
+
+    @Query("DELETE FROM recipe_history WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeRecipeHistory(cutoff: Long): Int
+
+    @Query("DELETE FROM recipe_feedback WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeRecipeFeedback(cutoff: Long): Int
+
+    @Query("DELETE FROM receipt_items WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeReceiptItems(cutoff: Long): Int
+
+    @Query("DELETE FROM receipts WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeReceipts(cutoff: Long): Int
+
+    @Query("DELETE FROM monthly_budgets WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeMonthlyBudgets(cutoff: Long): Int
+
+    @Query("DELETE FROM off_products WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
+    suspend fun purgeOffProducts(cutoff: Long): Int
+
+    // Kinder, deren Eltern-Zeile fehlt: RecipeRepository.softDelete und ShoppingRepository.deleteList
+    // markieren nur die Eltern, die Kinder blieben sonst nach dem Aufräumen ewig liegen.
+    @Query("DELETE FROM recipe_ingredients WHERE dirty = 0 AND recipeId NOT IN (SELECT id FROM recipes)")
+    suspend fun purgeOrphanIngredients(): Int
+
+    @Query("DELETE FROM recipe_instructions WHERE dirty = 0 AND recipeId NOT IN (SELECT id FROM recipes)")
+    suspend fun purgeOrphanInstructions(): Int
+
+    @Query("DELETE FROM shopping_items WHERE dirty = 0 AND listId NOT IN (SELECT id FROM shopping_lists)")
+    suspend fun purgeOrphanShoppingItems(): Int
+
+    // Bilddateien der Zeilen, die gleich endgültig gelöscht werden (vor purgeTombstones lesen).
+    @Query("SELECT localImageUri FROM recipes WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff AND localImageUri != ''")
+    suspend fun purgeableRecipeImages(cutoff: Long): List<String>
+
+    @Query("SELECT localImageUri FROM receipts WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff AND localImageUri != ''")
+    suspend fun purgeableReceiptImages(cutoff: Long): List<String>
+
+    /** Alle Aufräum-Abfragen in einer Transaktion: Kinder vor Eltern, Waisen zuletzt. Summe der Löschungen. */
+    @Transaction
+    suspend fun purgeTombstones(cutoff: Long): Int {
+        val deleted = listOf(
+            purgeIngredients(cutoff),
+            purgeInstructions(cutoff),
+            purgeTags(cutoff),
+            purgeCategories(cutoff),
+            purgeRecipes(cutoff),
+            purgeShoppingItems(cutoff),
+            purgeStaples(cutoff),
+            purgeShoppingLists(cutoff),
+            purgeAisleProducts(cutoff),
+            purgeStoreAisles(cutoff),
+            purgeStores(cutoff),
+            purgeQuickEmojis(cutoff),
+            purgeWeekplanRecipes(cutoff),
+            purgeWeekplanExtras(cutoff),
+            purgeWeekplanDayMarkerAssignments(cutoff),
+            purgeWeekplanDays(cutoff),
+            purgeWeekplanDayMarkers(cutoff),
+            purgeWeekplanSettings(cutoff),
+            purgeWeekplanConstraints(cutoff),
+            purgeRecipeHistory(cutoff),
+            purgeRecipeFeedback(cutoff),
+            purgeReceiptItems(cutoff),
+            purgeReceipts(cutoff),
+            purgeMonthlyBudgets(cutoff),
+            purgeOffProducts(cutoff),
+            purgeOrphanIngredients(),
+            purgeOrphanInstructions(),
+            purgeOrphanShoppingItems(),
+        )
+        return deleted.sum()
+    }
 }
 
 data class TimestampRow(val id: String, val updatedAt: Long)
