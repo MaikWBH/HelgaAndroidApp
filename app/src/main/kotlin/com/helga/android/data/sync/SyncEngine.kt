@@ -58,6 +58,7 @@ import com.helga.android.data.remote.dto.StoreAisleDto
 import com.helga.android.data.remote.dto.StoreDto
 import com.helga.android.data.remote.dto.SyncPullResponse
 import com.helga.android.data.remote.dto.SyncPushRequest
+import com.helga.android.data.remote.dto.hasRecords
 import com.helga.android.data.remote.dto.TagDto
 import com.helga.android.data.remote.dto.RecipeFeedbackDto
 import com.helga.android.data.remote.dto.RecipeHistoryDto
@@ -102,11 +103,13 @@ class SyncEngine @Inject constructor(
         applyServerChanges(pull)
 
         val pushBody = buildPushBody()
-        val pushResponse = api.push(pushBody)
-        applyServerChanges(pushResponse)
-        clearDirtyFlagsExcept(pushBody, pushResponse)
+        val pushResponse = if (pushBody.hasRecords()) api.push(pushBody) else null
+        if (pushResponse != null) {
+            applyServerChanges(pushResponse)
+            clearDirtyFlagsExcept(pushBody, pushResponse)
+        }
 
-        val newTs = maxOf(pull.serverTs, pushResponse.serverTs)
+        val newTs = nextSyncCursor(pull.serverTs, pushResponse?.serverTs)
         preferences.saveLastSyncTs(newTs)
 
         return SyncOutcome(

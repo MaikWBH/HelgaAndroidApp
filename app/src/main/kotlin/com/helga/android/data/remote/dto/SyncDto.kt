@@ -488,6 +488,18 @@ data class SyncPushRequest(
     @Json(name = "weekplan_day_marker_assignments") val weekplanDayMarkerAssignments: List<WeekplanDayMarkerAssignmentDto> = emptyList(),
 )
 
+/**
+ * sync A6: Ein Push ohne Änderungen lohnt nicht — der Server zählt für jeden Push seine
+ * Commit-Nummer hoch, auch für einen leeren.
+ */
+fun SyncPushRequest.hasRecords(): Boolean = listOf(
+    recipes, recipeIngredients, recipeInstructions, recipeTags, recipeCategories,
+    shoppingLists, shoppingItems, stores, storeAisles, aisleProducts, shoppingListStaples,
+    quickEmojis, weekplanDays, weekplanRecipes, weekplanExtras, weekplanSettings,
+    weekplanConstraints, recipeHistory, recipeFeedback, receipts, receiptItems,
+    monthlyBudgets, offProducts, weekplanDayMarkers, weekplanDayMarkerAssignments,
+).any { it.isNotEmpty() }
+
 @JsonClass(generateAdapter = true)
 data class HealthResponse(
     val status: String = "",

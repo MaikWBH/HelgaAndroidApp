@@ -1,6 +1,6 @@
 # Feature: Sync
 
-> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 5 offen (4 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
+> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 4 offen (5 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
 
 Bidirektionaler Abgleich mit dem Homeserver, Last-Write-Wins. Kein eigener Screen, aber
 Grundlage aller anderen Bereiche — und der einzige Bereich mit vorhandenen Tests.
@@ -252,10 +252,15 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
       `triggerOneShot()` startet erst nach 2 s Ruhe (Tipp-Serien → ein Abgleich), Vordergrund,
       Netzwechsel und „Jetzt synchronisieren" laufen sofort über das neue `triggerNow()` · M ·
       Impact hoch
-- [ ] **A7** — Cursor-Bug beheben: neuer Cursor = Push-Nummer nur, wenn sie direkt auf die
+- [x] **A7** — Cursor-Bug beheben: neuer Cursor = Push-Nummer nur, wenn sie direkt auf die
       Pull-Nummer folgt (dann lag kein fremder Commit dazwischen), sonst die Pull-Nummer; ohne Push
       gilt die Pull-Nummer. `SYNC_PROTOCOL_VERSION` 1 → 2: jedes Gerät holt einmal alles neu und
-      damit auch bisher übersprungene Datensätze · S · **Impact hoch** (Datenverlust)
+      damit auch bisher übersprungene Datensätze · S · **Impact hoch** (Datenverlust) —
+      **umgesetzt (2026-12-09):** `nextSyncCursor()` in `data/sync/SyncCursor.kt`,
+      `SyncPushRequest.hasRecords()` in `SyncDto.kt` — `runFullSync()` pusht nur noch bei
+      Änderungen (Teil von A6). Tests `SyncCursorTest` (4) und drei neue Fälle in
+      `SyncEngineTest`; der Test „aborted sync“ braucht jetzt einen geänderten Datensatz, sonst
+      gäbe es keinen Push mehr.
 - [ ] **A8** — Löschmarker auf dem Handy aufräumen (Frage 8): Datensätze mit `deleted = 1`,
       `dirty = 0` und `updatedAt` älter als 30 Tage endgültig löschen, in allen 25 gesyncten
       Tabellen, höchstens einmal am Tag im `SyncWorker`; die Bilddatei eines so gelöschten Rezepts

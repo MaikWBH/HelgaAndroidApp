@@ -160,8 +160,44 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `nothing dirty - no push and the cursor is the pull number`() = runTest {
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L)
+
+        engine.runFullSync()
+
+        coVerify(exactly = 0) { api.push(any()) }
+        coVerify { preferences.saveLastSyncTs(500L) }
+    }
+
+    @Test
+    fun `foreign commit between pull and push - cursor stays at the pull number`() = runTest {
+        coEvery { recipeDao.dirtyRecipes() } returns listOf(RecipeEntity(id = "local", updatedAt = 50L, dirty = 1))
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L)
+        // 501 hat ein anderes Gerät bekommen, dieser Push bekommt 502.
+        coEvery { api.push(any()) } returns SyncPullResponse(serverTs = 502L)
+
+        engine.runFullSync()
+
+        coVerify { preferences.saveLastSyncTs(500L) }
+        coVerify(exactly = 0) { preferences.saveLastSyncTs(502L) }
+    }
+
+    @Test
+    fun `push right after the pull - cursor moves to the push number`() = runTest {
+        coEvery { recipeDao.dirtyRecipes() } returns listOf(RecipeEntity(id = "local", updatedAt = 50L, dirty = 1))
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L)
+        coEvery { api.push(any()) } returns SyncPullResponse(serverTs = 501L)
+
+        engine.runFullSync()
+
+        coVerify { preferences.saveLastSyncTs(501L) }
+    }
+
+    @Test
     fun `aborted sync - the already-pulled data is kept but the cursor does not advance`() = runTest {
         coEvery { syncDao.recipeTimestamps() } returns emptyList()
+        // Ohne lokale Änderung gäbe es keinen Push (sync A6), also auch keinen Abbruch.
+        coEvery { recipeDao.dirtyRecipes() } returns listOf(RecipeEntity(id = "local", updatedAt = 50L, dirty = 1))
         coEvery { api.pull(any()) } returns SyncPullResponse(
             serverTs = 500L,
             recipes = listOf(RecipeDto(id = "r1", updatedAt = 100L, name = "Vom Server")),

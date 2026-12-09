@@ -199,7 +199,9 @@ class AppPreferences @Inject constructor(
 
     private companion object {
         // Aktuelle Sync-Protokollversion. Erhöhen erzwingt einen einmaligen Voll-Resync.
-        const val SYNC_PROTOCOL_VERSION = 1
+        // 2: Cursor-Fix (sync A7) — ein einmaliger Voll-Abgleich holt Datensätze nach, die der
+        // alte Cursor übersprungen hat.
+        const val SYNC_PROTOCOL_VERSION = 2
 
         val KEY_SERVER_URL = stringPreferencesKey("server_url")
         val KEY_API_KEY = stringPreferencesKey("api_key")
