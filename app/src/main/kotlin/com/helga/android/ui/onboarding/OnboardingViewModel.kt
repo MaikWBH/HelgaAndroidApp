@@ -43,7 +43,7 @@ class OnboardingViewModel @Inject constructor(
                 api.health()
                 preferences.saveConnection(url, key)
                 syncScheduler.schedulePeriodic()
-                syncScheduler.triggerOneShot()
+                syncScheduler.triggerNow()
                 _state.update { it.copy(validation = Validation.Success) }
                 onSuccess()
             } catch (e: HttpException) {

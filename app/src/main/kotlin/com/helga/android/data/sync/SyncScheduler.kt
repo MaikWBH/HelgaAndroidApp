@@ -39,13 +39,24 @@ class SyncScheduler @Inject constructor(
         )
     }
 
-    fun triggerOneShot() {
+    /**
+     * Sync nach einer Schreibaktion: startet nach [WRITE_SYNC_DELAY_SECONDS] Ruhe. Jede weitere
+     * Schreibaktion in dieser Zeit ersetzt die Kette und startet die Wartezeit neu, so wird eine
+     * Tipp-Serie ein einziger Abgleich (sync A6).
+     */
+    fun triggerOneShot() = enqueueChain(WRITE_SYNC_DELAY_SECONDS)
+
+    /** Sync sofort: App im Vordergrund, Netz wieder da, „Jetzt synchronisieren“, neue Verbindung. */
+    fun triggerNow() = enqueueChain(0L)
+
+    private fun enqueueChain(delaySeconds: Long) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
         val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(constraints)
+            .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
             .build()
 
@@ -71,5 +82,10 @@ class SyncScheduler @Inject constructor(
     fun cancelAll() {
         workManager.cancelUniqueWork(SyncWorker.UNIQUE_PERIODIC)
         workManager.cancelUniqueWork(SyncWorker.UNIQUE_ONESHOT)
+    }
+
+    companion object {
+        /** Ruhezeit nach der letzten Schreibaktion, bevor der Sync startet (sync A6). */
+        const val WRITE_SYNC_DELAY_SECONDS = 2L
     }
 }

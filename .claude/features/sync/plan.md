@@ -1,6 +1,6 @@
 # Feature: Sync
 
-> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 3 offen (6 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
+> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 2 offen (7 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
 
 Bidirektionaler Abgleich mit dem Homeserver, Last-Write-Wins. Kein eigener Screen, aber
 Grundlage aller anderen Bereiche — und der einzige Bereich mit vorhandenen Tests.
@@ -246,12 +246,20 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
       wiederholt nur bei Netzfehlern, nicht bei einem fehlenden Bild (HTTP 404); der Server
       schickt für `/api/images/*` `Cache-Control: private, max-age=31536000, immutable` · S ·
       Impact hoch
-- [ ] **A6** — Sync schlanker: `/api/sync` antwortet GZip-komprimiert, wenn der Client es anbietet
+- [x] **A6** — Sync schlanker: `/api/sync` antwortet GZip-komprimiert, wenn der Client es anbietet
       (nur dieser Endpunkt, die KI-Streams bleiben unberührt); kein Push ohne Änderungen;
       Zeitstempel nur für Tabellen lesen, für die der Server etwas geschickt hat;
       `triggerOneShot()` startet erst nach 2 s Ruhe (Tipp-Serien → ein Abgleich), Vordergrund,
       Netzwechsel und „Jetzt synchronisieren" laufen sofort über das neue `triggerNow()` · M ·
-      Impact hoch
+      Impact hoch — **umgesetzt (2026-12-09):** Server: `_sync_response()` in `main.py` für beide
+      `/api/sync`-Routen (`gzip.compress`, Stufe 6, `Content-Encoding: gzip`, `Vary:
+      Accept-Encoding`), die App bekommt GZip über OkHttp ohne Zutun. App: `filterServerWins()`
+      liest die Zeitstempel erst, wenn der Server für die Tabelle etwas geschickt hat;
+      `SyncScheduler.triggerOneShot()` wartet `WRITE_SYNC_DELAY_SECONDS = 2`, `triggerNow()` startet
+      sofort. „Kein Push ohne Änderungen“ kam schon mit A7. Abweichung: Auch „Verbindung testen und
+      speichern“ und „Lokale Daten zurücksetzen“ in den Einstellungen nutzen `triggerNow()` — beides
+      startet bewusst einen Abgleich, keine Schreibaktion. Tests: `server/tests/test_sync_gzip.py`
+      (4, davon einer für den API-Key), neuer Fall in `SyncEngineTest`.
 - [x] **A7** — Cursor-Bug beheben: neuer Cursor = Push-Nummer nur, wenn sie direkt auf die
       Pull-Nummer folgt (dann lag kein fremder Commit dazwischen), sonst die Pull-Nummer; ohne Push
       gilt die Pull-Nummer. `SYNC_PROTOCOL_VERSION` 1 → 2: jedes Gerät holt einmal alles neu und

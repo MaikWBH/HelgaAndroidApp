@@ -33,7 +33,7 @@ class NetworkObserver @Inject constructor(
 
         cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                syncScheduler.triggerOneShot()
+                syncScheduler.triggerNow()
                 serverReachabilityMonitor.checkAsync()
             }
         })

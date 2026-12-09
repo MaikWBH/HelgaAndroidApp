@@ -126,31 +126,31 @@ class SyncEngine @Inject constructor(
     }
 
     private suspend fun applyServerChanges(response: SyncPullResponse, uniteRecipeExtras: Boolean) {
-        val recipeWinners = filterServerWins(response.recipes, syncDao.recipeTimestamps()) { it.id to it.updatedAt }
-        val ingredientWinners = filterServerWins(response.recipeIngredients, syncDao.ingredientTimestamps()) { it.id to it.updatedAt }
-        val instructionWinners = filterServerWins(response.recipeInstructions, syncDao.instructionTimestamps()) { it.id to it.updatedAt }
-        val tagWinners = filterServerWins(response.recipeTags, syncDao.tagTimestamps()) { it.id to it.updatedAt }
-        val categoryWinners = filterServerWins(response.recipeCategories, syncDao.categoryTimestamps()) { it.id to it.updatedAt }
-        val listWinners = filterServerWins(response.shoppingLists, syncDao.shoppingListTimestamps()) { it.id to it.updatedAt }
-        val itemWinners = filterServerWins(response.shoppingItems, syncDao.shoppingItemTimestamps()) { it.id to it.updatedAt }
-        val storeWinners = filterServerWins(response.stores, syncDao.storeTimestamps()) { it.id to it.updatedAt }
-        val aisleWinners = filterServerWins(response.storeAisles, syncDao.storeAisleTimestamps()) { it.id to it.updatedAt }
-        val aisleProductWinners = filterServerWins(response.aisleProducts, syncDao.aisleProductTimestamps()) { it.id to it.updatedAt }
-        val stapleWinners = filterServerWins(response.shoppingListStaples, syncDao.stapleTimestamps()) { it.id to it.updatedAt }
-        val emojiWinners = filterServerWins(response.quickEmojis, syncDao.quickEmojiTimestamps()) { it.id to it.updatedAt }
-        val wpDayWinners = filterServerWins(response.weekplanDays, syncDao.weekplanDayTimestamps()) { it.id to it.updatedAt }
-        val wpRecipeWinners = filterServerWins(response.weekplanRecipes, syncDao.weekplanRecipeTimestamps()) { it.id to it.updatedAt }
-        val wpExtraWinners = filterServerWins(response.weekplanExtras, syncDao.weekplanExtraTimestamps()) { it.id to it.updatedAt }
-        val wpSettingsWinners = filterServerWins(response.weekplanSettings, syncDao.weekplanSettingsTimestamps()) { it.id to it.updatedAt }
-        val wpConstraintsWinners = filterServerWins(response.weekplanConstraints, syncDao.weekplanConstraintsTimestamps()) { it.id to it.updatedAt }
-        val historyWinners = filterServerWins(response.recipeHistory, syncDao.historyTimestamps()) { it.id to it.updatedAt }
-        val feedbackWinners = filterServerWins(response.recipeFeedback, syncDao.feedbackTimestamps()) { it.id to it.updatedAt }
-        val receiptWinners = filterServerWins(response.receipts, syncDao.receiptTimestamps()) { it.id to it.updatedAt }
-        val receiptItemWinners = filterServerWins(response.receiptItems, syncDao.receiptItemTimestamps()) { it.id to it.updatedAt }
-        val budgetWinners = filterServerWins(response.monthlyBudgets, syncDao.monthlyBudgetTimestamps()) { it.id to it.updatedAt }
-        val offProductWinners = filterServerWins(response.offProducts, syncDao.offProductTimestamps()) { it.id to it.updatedAt }
-        val markerWinners = filterServerWins(response.weekplanDayMarkers, syncDao.weekplanDayMarkerTimestamps()) { it.id to it.updatedAt }
-        val markerAssignmentWinners = filterServerWins(response.weekplanDayMarkerAssignments, syncDao.weekplanDayMarkerAssignmentTimestamps()) { it.id to it.updatedAt }
+        val recipeWinners = filterServerWins(response.recipes, { syncDao.recipeTimestamps() }) { it.id to it.updatedAt }
+        val ingredientWinners = filterServerWins(response.recipeIngredients, { syncDao.ingredientTimestamps() }) { it.id to it.updatedAt }
+        val instructionWinners = filterServerWins(response.recipeInstructions, { syncDao.instructionTimestamps() }) { it.id to it.updatedAt }
+        val tagWinners = filterServerWins(response.recipeTags, { syncDao.tagTimestamps() }) { it.id to it.updatedAt }
+        val categoryWinners = filterServerWins(response.recipeCategories, { syncDao.categoryTimestamps() }) { it.id to it.updatedAt }
+        val listWinners = filterServerWins(response.shoppingLists, { syncDao.shoppingListTimestamps() }) { it.id to it.updatedAt }
+        val itemWinners = filterServerWins(response.shoppingItems, { syncDao.shoppingItemTimestamps() }) { it.id to it.updatedAt }
+        val storeWinners = filterServerWins(response.stores, { syncDao.storeTimestamps() }) { it.id to it.updatedAt }
+        val aisleWinners = filterServerWins(response.storeAisles, { syncDao.storeAisleTimestamps() }) { it.id to it.updatedAt }
+        val aisleProductWinners = filterServerWins(response.aisleProducts, { syncDao.aisleProductTimestamps() }) { it.id to it.updatedAt }
+        val stapleWinners = filterServerWins(response.shoppingListStaples, { syncDao.stapleTimestamps() }) { it.id to it.updatedAt }
+        val emojiWinners = filterServerWins(response.quickEmojis, { syncDao.quickEmojiTimestamps() }) { it.id to it.updatedAt }
+        val wpDayWinners = filterServerWins(response.weekplanDays, { syncDao.weekplanDayTimestamps() }) { it.id to it.updatedAt }
+        val wpRecipeWinners = filterServerWins(response.weekplanRecipes, { syncDao.weekplanRecipeTimestamps() }) { it.id to it.updatedAt }
+        val wpExtraWinners = filterServerWins(response.weekplanExtras, { syncDao.weekplanExtraTimestamps() }) { it.id to it.updatedAt }
+        val wpSettingsWinners = filterServerWins(response.weekplanSettings, { syncDao.weekplanSettingsTimestamps() }) { it.id to it.updatedAt }
+        val wpConstraintsWinners = filterServerWins(response.weekplanConstraints, { syncDao.weekplanConstraintsTimestamps() }) { it.id to it.updatedAt }
+        val historyWinners = filterServerWins(response.recipeHistory, { syncDao.historyTimestamps() }) { it.id to it.updatedAt }
+        val feedbackWinners = filterServerWins(response.recipeFeedback, { syncDao.feedbackTimestamps() }) { it.id to it.updatedAt }
+        val receiptWinners = filterServerWins(response.receipts, { syncDao.receiptTimestamps() }) { it.id to it.updatedAt }
+        val receiptItemWinners = filterServerWins(response.receiptItems, { syncDao.receiptItemTimestamps() }) { it.id to it.updatedAt }
+        val budgetWinners = filterServerWins(response.monthlyBudgets, { syncDao.monthlyBudgetTimestamps() }) { it.id to it.updatedAt }
+        val offProductWinners = filterServerWins(response.offProducts, { syncDao.offProductTimestamps() }) { it.id to it.updatedAt }
+        val markerWinners = filterServerWins(response.weekplanDayMarkers, { syncDao.weekplanDayMarkerTimestamps() }) { it.id to it.updatedAt }
+        val markerAssignmentWinners = filterServerWins(response.weekplanDayMarkerAssignments, { syncDao.weekplanDayMarkerAssignmentTimestamps() }) { it.id to it.updatedAt }
 
         if (recipeWinners.isEmpty() && ingredientWinners.isEmpty() &&
             instructionWinners.isEmpty() && tagWinners.isEmpty() && categoryWinners.isEmpty() &&
@@ -288,13 +288,19 @@ class SyncEngine @Inject constructor(
         }
     }
 
+    /**
+     * Server-Datensätze, die neuer sind als der lokale Stand (LWW). Die lokalen Zeitstempel werden
+     * nur gelesen, wenn der Server für die Tabelle etwas geschickt hat (sync A6) – bei einem
+     * normalen Abgleich sind die meisten der 25 Listen leer. `inline`, damit [localTimestamps]
+     * den suspend-DAO aufrufen darf.
+     */
     private inline fun <T> filterServerWins(
         remote: List<T>,
-        local: List<com.helga.android.data.local.dao.TimestampRow>,
+        localTimestamps: () -> List<com.helga.android.data.local.dao.TimestampRow>,
         crossinline keyOf: (T) -> Pair<String, Long>,
     ): List<T> {
         if (remote.isEmpty()) return emptyList()
-        val localMap = local.associate { it.id to it.updatedAt }
+        val localMap = localTimestamps().associate { it.id to it.updatedAt }
         return remote.filter { item ->
             val (id, remoteTs) = keyOf(item)
             remoteTs > (localMap[id] ?: 0L)

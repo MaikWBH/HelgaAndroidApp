@@ -24,7 +24,7 @@ class ForegroundSyncObserver @Inject constructor(
     }
 
     override fun onStart(owner: LifecycleOwner) {
-        syncScheduler.triggerOneShot()
+        syncScheduler.triggerNow()
         serverReachabilityMonitor.checkAsync()
     }
 }

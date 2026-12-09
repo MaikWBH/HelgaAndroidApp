@@ -379,4 +379,17 @@ class SyncEngineTest {
         coVerify(exactly = 1) { syncDao.recipeLocalFields(match { it.size == 500 }) }
         coVerify(exactly = 1) { syncDao.recipeLocalFields(match { it.size == 1 }) }
     }
+
+    // --- sync A6: Zeitstempel nur für Tabellen, die der Server geschickt hat ---
+
+    @Test
+    fun `timestamps are only read for tables the server sent`() = runTest {
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L, recipes = listOf(RecipeDto(id = "r1", updatedAt = 200L)))
+
+        engine.runFullSync()
+
+        coVerify(exactly = 1) { syncDao.recipeTimestamps() }
+        coVerify(exactly = 0) { syncDao.shoppingItemTimestamps() }
+        coVerify(exactly = 0) { syncDao.weekplanDayTimestamps() }
+    }
 }

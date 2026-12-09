@@ -174,7 +174,7 @@ class SettingsViewModel @Inject constructor(
                 api.health()
                 preferences.saveConnection(url, key)
                 syncScheduler.schedulePeriodic()
-                syncScheduler.triggerOneShot()
+                syncScheduler.triggerNow()
                 _state.update { it.copy(validation = SettingsValidation.Success) }
             } catch (e: HttpException) {
                 Timber.w(e, "Settings-Healthcheck HTTP-Fehler")
@@ -195,7 +195,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun syncNow() {
-        syncScheduler.triggerOneShot()
+        syncScheduler.triggerNow()
     }
 
     fun saveFeatureSettings() {
@@ -322,7 +322,7 @@ class SettingsViewModel @Inject constructor(
             withContext(Dispatchers.IO) { database.clearAllTables() }
             preferences.saveLastSyncTs(0L)
             syncScheduler.schedulePeriodic()
-            syncScheduler.triggerOneShot()
+            syncScheduler.triggerNow()
         }
     }
 

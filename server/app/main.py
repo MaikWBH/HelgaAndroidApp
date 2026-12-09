@@ -1,3 +1,4 @@
+import gzip
 import hmac
 import os
 import uuid
@@ -6,7 +7,7 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, status
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from dotenv import load_dotenv
 
 from .db import init_db, get_db, now_ms
@@ -58,14 +59,31 @@ async def health():
 
 # ── Sync ──────────────────────────────────────────────────────────────────────
 
+def _sync_response(request: Request, body: SyncPullResponse) -> Response:
+    """Sync-Antwort als JSON, gzip-komprimiert, wenn der Client es annimmt (sync A6).
+
+    Bewusst nur hier und keine GZipMiddleware: Die puffert in Starlette 0.41 auch die
+    SSE-Antworten der KI, die dann nicht mehr Stück für Stück ankämen.
+    Probe 2026-12-09: voller Pull mit 200 Rezepten 836 KB → 112 KB.
+    """
+    raw = body.model_dump_json().encode()
+    if "gzip" in request.headers.get("accept-encoding", "").lower():
+        return Response(
+            content=gzip.compress(raw, compresslevel=6),
+            media_type="application/json",
+            headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"},
+        )
+    return Response(content=raw, media_type="application/json")
+
+
 @app.get("/api/sync", response_model=SyncPullResponse, dependencies=[Depends(require_auth)])
-async def sync_pull(since: int = Query(default=0, alias="since")):
-    return await pull_since(since)
+async def sync_pull(request: Request, since: int = Query(default=0, alias="since")):
+    return _sync_response(request, await pull_since(since))
 
 
 @app.post("/api/sync", response_model=SyncPullResponse, dependencies=[Depends(require_auth)])
-async def sync_push(payload: SyncPushRequest):
-    return await push_records(payload)
+async def sync_push(request: Request, payload: SyncPushRequest):
+    return _sync_response(request, await push_records(payload))
 
 
 # ── KI ────────────────────────────────────────────────────────────────────────
