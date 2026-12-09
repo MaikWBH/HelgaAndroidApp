@@ -4,16 +4,17 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
+import coil.request.CachePolicy
+import coil.request.ErrorResult
 import coil.request.ImageRequest
-import coil.request.SuccessResult
 import com.helga.android.data.local.dao.ReceiptDao
 import com.helga.android.data.local.dao.RecipeDao
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.util.ImageUrls
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import timber.log.Timber
 
 /**
  * Download-Pendant zu [ImageUploadWorker] (sync A4): lädt Bilder, die bereits auf dem Server
@@ -33,6 +34,8 @@ class ImageDownloadWorker @AssistedInject constructor(
     private val preferences: AppPreferences,
 ) : CoroutineWorker(context, params) {
 
+    // diskCache/openSnapshot sind in Coil 2 als experimentell markiert.
+    @OptIn(ExperimentalCoilApi::class)
     override suspend fun doWork(): Result {
         val conn = preferences.currentConnection()
         if (!conn.isConfigured) return Result.success()
@@ -43,18 +46,19 @@ class ImageDownloadWorker @AssistedInject constructor(
         if (imagePaths.isEmpty()) return Result.success()
 
         val loader = applicationContext.imageLoader
-        var allOk = true
-        imagePaths.forEach { imagePath ->
-            val url = ImageUrls.serverImageUrl(conn.serverUrl, imagePath)
-            try {
-                val request = ImageRequest.Builder(applicationContext).data(url).build()
-                val result = loader.execute(request)
-                if (result !is SuccessResult) allOk = false
-            } catch (e: Exception) {
-                Timber.w(e, "ImageDownload fehlgeschlagen: $imagePath")
-                allOk = false
-            }
-        }
-        return if (allOk) Result.success() else Result.retry()
+        val urls = imagePaths.map { ImageUrls.serverImageUrl(conn.serverUrl, it) }
+        val retry = prefetchImages(
+            urls = urls,
+            // sync A5: Was schon im Cache liegt, nicht erneut laden. Snapshot immer schließen.
+            isCached = { url -> loader.diskCache?.openSnapshot(url)?.use { true } ?: false },
+            fetch = { url ->
+                val request = ImageRequest.Builder(applicationContext)
+                    .data(url)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .build()
+                (loader.execute(request) as? ErrorResult)?.throwable
+            },
+        )
+        return if (retry) Result.retry() else Result.success()
     }
 }

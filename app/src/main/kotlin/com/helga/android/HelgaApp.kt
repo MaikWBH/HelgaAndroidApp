@@ -63,6 +63,10 @@ class HelgaApp : Application(), Configuration.Provider, ImageLoaderFactory {
         return ImageLoader.Builder(this)
             .okHttpClient(client)
             .crossfade(true)
+            // Bildnamen sind UUIDs (`upload_image()` in `server/app/main.py`), ein Bild ändert
+            // sich unter seinem Namen nie – also immer aus dem Cache, ohne beim Server
+            // nachzufragen (sync A5).
+            .respectCacheHeaders(false)
             .build()
     }
 

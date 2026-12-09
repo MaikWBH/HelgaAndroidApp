@@ -1,6 +1,6 @@
 # Feature: Sync
 
-> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 2 offen (7 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
+> **Status:** Interview erledigt · Nachfragen „Sync schlanker" erledigt (2/2) · **Aufgaben:** 1 offen (8 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐
 
 Bidirektionaler Abgleich mit dem Homeserver, Last-Write-Wins. Kein eigener Screen, aber
 Grundlage aller anderen Bereiche — und der einzige Bereich mit vorhandenen Tests.
@@ -240,12 +240,16 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
 A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
 [../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md](../plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md).
 
-- [ ] **A5** — Bilder nur einmal laden: Coil-Lader mit `respectCacheHeaders(false)` (Bildnamen sind
+- [x] **A5** — Bilder nur einmal laden: Coil-Lader mit `respectCacheHeaders(false)` (Bildnamen sind
       UUIDs, der Inhalt ändert sich nie); `ImageDownloadWorker` überspringt Bilder, die schon im
       Disk-Cache liegen (`diskCache.openSnapshot(url)`), lädt fehlende ohne Speicher-Cache und
       wiederholt nur bei Netzfehlern, nicht bei einem fehlenden Bild (HTTP 404); der Server
       schickt für `/api/images/*` `Cache-Control: private, max-age=31536000, immutable` · S ·
-      Impact hoch
+      Impact hoch — **umgesetzt (2026-12-09):** `prefetchImages()` in
+      `data/sync/ImagePrefetch.kt` entscheidet Überspringen und Wiederholen (HTTP 400–499 = Bild
+      fehlt, erledigt; Netz- und Serverfehler = später erneut), `ImageDownloadWorker` liefert nur
+      Cache-Abfrage und Download. Tests: `ImagePrefetchTest` (3), `server/tests/test_images_cache.py`
+      (2, davon einer für 404).
 - [x] **A6** — Sync schlanker: `/api/sync` antwortet GZip-komprimiert, wenn der Client es anbietet
       (nur dieser Endpunkt, die KI-Streams bleiben unberührt); kein Push ohne Änderungen;
       Zeitstempel nur für Tabellen lesen, für die der Server etwas geschickt hat;

@@ -163,7 +163,8 @@ async def get_image(filename: str):
     path = IMAGES_DIR / safe_name
     if not path.exists() or not path.is_file():
         raise HTTPException(status_code=404, detail="Bild nicht gefunden")
-    return FileResponse(path)
+    # Bildnamen sind UUIDs, ein Bild ändert sich unter seinem Namen nie (sync A5).
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 # ── Open Food Facts Lookups ──────────────────────────────────────────────────
