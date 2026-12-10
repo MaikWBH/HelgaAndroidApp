@@ -322,6 +322,13 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
       Zeitstempel über dem des Servers (`uploadIfUnitedDiffers`). Die Anleitung verlangt beim
       Update auf diesen Stand: erst alle Handys, zuletzt der Server. Tests: drei neue Fälle in
       `SyncEngineTest`.
+- [ ] **A10** — Bon vom Server übernehmen, ohne seine Positionen zu verlieren (gefunden beim
+      Abschluss-Review 2026-12-10, älter als A7–A9): `ReceiptDao.upsertReceipts` schreibt mit
+      `REPLACE`; SQLite löscht dabei die alte Zeile, und mit dem Fremdschlüssel (`CASCADE`, Room
+      schaltet `foreign_keys` ein) können die Positionen des Bons auf dem Handy mitverschwinden,
+      wenn sie nicht im selben Abgleich mitkommen. Vorschlag: `@Upsert` (UPDATE statt
+      Löschen + Einfügen) und ein Room-Test, der einen Bon mit Positionen überschreibt · S ·
+      Impact mittel
 
 ## Entscheidungen
 

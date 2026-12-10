@@ -9,6 +9,8 @@ Stelle mit Gesamtstatus**; der inhaltliche Stand liegt jeweils im `plan.md` des 
 ➡️ **Womit anfangen?** [ROADMAP.md](ROADMAP.md) — alle Punkte sind umgesetzt; der Nachtrag vom
 2026-12-09 (schneller Build, schlanker Sync, schnell erfassen: 10 Punkte) wartet noch auf die
 Abnahme auf dem Gerät (Testliste 6.10 in [doku/installation-handy-und-uhr.md](../../doku/installation-handy-und-uhr.md)).
+Neu offen seit dem Abschluss-Review vom 2026-12-10: [sync](sync/plan.md) A10 (Bon-Positionen beim
+Übernehmen eines Bons vom Server).
 
 ---
 
@@ -46,7 +48,7 @@ Ein Bereich, der zu groß wird, darf aufgeteilt werden — dann neuen Ordner nac
 | 6 | Nährwerte & Allergene | [naehrwerte](naehrwerte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
 | 7 | Märkte & Gänge | [maerkte](maerkte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |
 | 8 | Statistik | [statistik](statistik/plan.md) | erledigt | 0 offen (3 erledigt) | ⭐ |
-| 9 | Sync | [sync](sync/plan.md) | erledigt | 0 offen (9 erledigt) | ⭐⭐ |
+| 9 | Sync | [sync](sync/plan.md) | erledigt | 1 offen (9 erledigt) | ⭐⭐ |
 | 10 | Einstellungen & Onboarding | [einstellungen](einstellungen/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |
 | 11 | Plattform-Integration | [plattform](plattform/plan.md) | erledigt | 0 offen (10 erledigt) | ⭐ |
 
