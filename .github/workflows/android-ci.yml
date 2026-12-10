@@ -17,6 +17,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          # Volle Historie: versionCode ist die Anzahl der Commits (`git rev-list --count HEAD`).
+          # Ein flacher Checkout ergäbe 1, dann lehnt Android die APK über einer installierten
+          # App ab (INSTALL_FAILED_VERSION_DOWNGRADE).
+          fetch-depth: 0
+
+      - name: Check version code
+        run: |
+          count=$(git rev-list --count HEAD)
+          echo "::notice title=versionCode::$count"
+          test "$count" -gt 1
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
