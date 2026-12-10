@@ -56,6 +56,12 @@ android {
             // entscheidend ist nur, dass die Signatur über Updates hinweg gleich bleibt, sonst
             // verlangt Android bei jedem Update eine Deinstallation.
             signingConfig = signingConfigs.getByName("debug")
+            // Frage 19: gleicher Paketname wie Debug → drüberinstallieren ohne Datenverlust, Uhr bleibt verbunden
+            applicationIdSuffix = ".debug"
+            // Nur Handy-Prozessoren (ARM); der Debug-Build behält alle ABIs für den Emulator.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

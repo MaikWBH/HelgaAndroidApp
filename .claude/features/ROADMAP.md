@@ -176,19 +176,22 @@ Aus der Ideenliste gewählt: Vorschläge 15–18 und 9. Fragen in [plattform](pl
 [plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md](plattform/A7-schneller-build-schlanker-sync-schnell-erfassen.md).
 Reihenfolge = Reihenfolge der Tasks im Plan: erst die zwei Datenverlust-Fehler, dann
 Datenvolumen, dann die neuen Wege in die Einkaufsliste, zum Schluss der Release-Build.
+**Alle zehn Punkte umgesetzt (2026-12-10)**, gebaut und per Unit-Test geprüft; die Abnahme auf
+dem Gerät steht in [doku/installation-handy-und-uhr.md](../../doku/installation-handy-und-uhr.md),
+Testliste 6.10.
 
 | # | Punkt | Inhalt |
 |---|-------|--------|
-| 1 | ⬜ **sync A7** | Cursor-Bug: Änderungen eines anderen Geräts können übersprungen werden. Fix + einmaliger Voll-Abgleich (Protokoll 2) |
-| 2 | ⬜ **sync A9** | Favorit und Notizen mitsyncen, nie mehr bei einem Abgleich verlieren; einmalige Zusammenführung beider Handys |
-| 3 | ⬜ **sync A6** | Sync schlanker: GZip, kein leerer Push, Zeitstempel nur bei Bedarf, Tipp-Serien bündeln |
-| 4 | ⬜ **sync A5** | Bilder nur einmal laden statt bei jedem Sync |
-| 5 | ⬜ **sync A8** | Gelöschtes 30 Tage nach dem Sync vom Handy entfernen |
-| 6 | ⬜ **plattform A10** | Text teilen → Artikel-Vorschau; Adresse irgendwo im Text → Rezept-Import; gemeinsamer Startweg |
-| 7 | ⬜ **einkaufsliste A8** | Mikrofon in der Schnelleingabe, direkt mit „Rückgängig“ |
-| 8 | ⬜ **plattform A9** | App-Kürzel: Artikel eintippen, Artikel sprechen, Wochenplan |
-| 9 | ⬜ **plattform A8** | Widget „Einkaufsliste“ (Abhaken vom Startbildschirm), Heute-Widget reparieren |
-| 10 | ⬜ **plattform A7** | Schneller Release-Build (≈ 31 statt 87,5 MB), drüberinstallierbar, CI liefert Debug und Release |
+| 1 | ✅ **sync A7** | Cursor-Bug: Änderungen eines anderen Geräts können übersprungen werden. Fix + einmaliger Voll-Abgleich (Protokoll 2) |
+| 2 | ✅ **sync A9** | Favorit und Notizen mitsyncen, nie mehr bei einem Abgleich verlieren; einmalige Zusammenführung beider Handys |
+| 3 | ✅ **sync A6** | Sync schlanker: GZip, kein leerer Push, Zeitstempel nur bei Bedarf, Tipp-Serien bündeln |
+| 4 | ✅ **sync A5** | Bilder nur einmal laden statt bei jedem Sync |
+| 5 | ✅ **sync A8** | Gelöschtes 30 Tage nach dem Sync vom Handy entfernen |
+| 6 | ✅ **plattform A10** | Text teilen → Artikel-Vorschau; Adresse irgendwo im Text → Rezept-Import; gemeinsamer Startweg |
+| 7 | ✅ **einkaufsliste A8** | Mikrofon in der Schnelleingabe, direkt mit „Rückgängig“ |
+| 8 | ✅ **plattform A9** | App-Kürzel: Artikel eintippen, Artikel sprechen, Wochenplan |
+| 9 | ✅ **plattform A8** | Widget „Einkaufsliste“ (Abhaken vom Startbildschirm), Heute-Widget reparieren |
+| 10 | ✅ **plattform A7** | Schneller Release-Build (≈ 31 statt 87,5 MB), drüberinstallierbar, CI liefert Debug und Release |
 
 ---
 

@@ -8,6 +8,12 @@ Enthalten sind: Sterne-Bewertung, neues App-Symbol (Kochtopf mit Dampf, Handy + 
 Wochenplan-Stand davor (nur eigene Tage, „Tag hinzufügen"/„Tag abhängen", „In nächste Woche
 verschieben").
 
+> **Neu ab dem Stand mit „Schnell erfassen“ (plattform A7):** Es gibt einen **schnellen Build**
+> (Release) für Handy und Uhr, der sich einfach über die installierte App legt — siehe
+> [Abschnitt 7](#7-schneller-build-release--umstieg-und-rückweg). Dazu kommen Widget
+> „Einkaufsliste“, App-Kürzel, Spracheingabe, Teilen von Text und ein schlankerer Sync; die
+> Punkte zum Abhaken stehen in [6.10](#610-schneller-build-sync-und-schnell-erfassen-a7).
+
 ---
 
 ## 0. Das hast du bekommen
@@ -231,23 +237,97 @@ was passierte) und mir schicken.
       sobald die Verbindung wieder steht.
 - [ ] „Einkauf läuft"-Benachrichtigung auf der Uhr wird angezeigt (falls erlaubt).
 
+### 6.10 Schneller Build, Sync und Schnell erfassen (A7)
+Diese Punkte sind bisher nur gebaut und per Unit-Test geprüft — auf einem Gerät liefen sie noch
+nicht.
+- [ ] Release-APK über die Debug-App installieren (Abschnitt 7): Rezepte, Listen, Einstellungen
+      und die Uhr-Verbindung sind noch da; in den Einstellungen steht unten „schneller Build“.
+- [ ] Erster Sync nach dem Update auf **beiden** Handys: Die Favoriten beider Handys sind danach
+      auf beiden gesetzt; ein neuer Stern auf Handy A erscheint nach dem Sync auf Handy B, eine
+      Notiz von B auf A.
+- [ ] Zehn Artikel schnell hintereinander abhaken: Auf dem anderen Handy kommen alle an.
+- [ ] Flugmodus: Rezeptbilder bleiben sichtbar.
+- [ ] Aus WhatsApp „Milch, 2 Zwiebeln und Butter“ teilen → Vorschau mit drei Haken. Einen
+      Chefkoch-Link mit Begleittext teilen → Rezept-Import. Danach drehen: keine zweite Vorschau.
+- [ ] Mikrofon in der Schnelleingabe: „Milch, zwei Liter Wasser und Brot“ → drei Artikel;
+      „Rückgängig“ entfernt alle drei.
+- [ ] App-Symbol lange drücken: drei Kürzel („Eintippen“, „Sprechen“, „Wochenplan“), jedes
+      funktioniert — auch bei schon offener App.
+- [ ] Widget „Einkaufsliste“ auf den Startbildschirm legen, dort abhaken → App und Uhr zeigen den
+      Haken. Mehrere Artikel schnell nacheinander abhaken → alle verschwinden aus dem Widget.
+- [ ] Heute-Widget: Rezept im Wochenplan tauschen → Widget sofort aktuell; ein Tipp öffnet das
+      Rezept (ohne Rezept den Wochenplan).
+- [ ] Rückweg testen: Debug-APK desselben Stands drüberinstallieren → alles noch da.
+- [ ] Helga in „Zuletzt verwendet“ wegwischen (oder das Handy neu starten) und öffnen → direkt die
+      Einkaufsliste, nicht die Einrichtungsseite.
+
 ---
 
-## 7. Updates in Zukunft
+## 7. Schneller Build (Release) — Umstieg und Rückweg
+
+Neben dem Debug-Build baut GitHub Actions jetzt auch einen **schnellen Build**: dieselbe App mit
+denselben Daten, aber verkleinert (R8), ohne Debug-Bremse und mit vorkompiliertem App-Code. Die
+Handy-APK ist rund 31 MB statt 87,5 MB groß, weil sie nur noch die Bibliotheken für
+Handy-Prozessoren (ARM) enthält; die Uhr-APK rund 1,5 MB.
+
+**Woher:** GitHub Actions → `android-ci.yml` → letzter grüner Lauf → *Artifacts*:
+
+| Artefakt | enthält | Wohin |
+|----------|---------|-------|
+| `app-release-apk` | `app-release.apk` | **nur aufs Handy** |
+| `wear-release-apk` | `wear-release.apk` | **nur auf die Uhr** |
+
+Die Debug-Artefakte (`app-debug-apk`, `wear-debug-apk`) gibt es weiterhin.
+
+**Umstieg:** Einfach über die installierte App installieren — wie ein Update (Handy wie in
+Schritt 2, Uhr wie in Schritt 3 und 4a/4b mit `install -r`). Paketname
+(`com.helga.android.debug`) und Signatur sind dieselben wie beim Debug-Build, deshalb bleiben
+Rezepte, Listen, Einstellungen und die Verbindung zur Uhr erhalten. Die Regel von oben gilt auch
+hier: `wear-release.apk` **niemals** aufs Handy, `app-release.apk` **niemals** auf die Uhr.
+
+**Kontrolle:** *Einstellungen* → ganz unten steht „Version 0.1.0 (Build …) · schneller Build“.
+Beim Debug-Build steht dort „Debug-Build“.
+
+**Rückweg:** Die Debug-APK **desselben oder eines neueren** Stands drüberinstallieren — auch dabei
+bleiben alle Daten. Eine ältere APK lehnt Android ab (`INSTALL_FAILED_VERSION_DOWNGRADE`, siehe
+Abschnitt 9).
+
+**Server:** Für den neuen Sync (Favoriten und Notizen wandern mit, Sync per GZip) den Server neu
+bauen:
+
+```bash
+cd server && make deploy
+```
+
+Die Reihenfolge von App und Server ist egal: Solange der Server die Neuerung noch nicht kennt,
+verhält sich die App wie bisher.
+
+**Startprofil:** Der schnelle Build ist sofort schneller. Sein Startprofil wirkt voll, sobald
+Android die App im Leerlauf optimiert hat (meist über Nacht am Ladegerät). Mit PC geht es sofort:
+
+```bash
+adb shell cmd package compile -m speed-profile -f com.helga.android.debug
+```
+
+---
+
+## 8. Updates in Zukunft
 
 Immer **beide** APKs aus demselben Build installieren, immer in dieser Reihenfolge:
 
-1. Server aktualisieren, falls sich `server/` geändert hat.
+1. Server aktualisieren, falls sich `server/` geändert hat (`cd server && make deploy`).
 2. **Handy**-APK (Schritt 2).
 3. **Uhr**-APK (Schritte 3, 4a oder 4b; `install -r` behält die Daten).
 
 Aus dem Repository kommen die Dateien auch jederzeit frisch aus GitHub Actions
-(`android-ci.yml`, letzter grüner Lauf → *Artifacts*): `app-debug-apk` (enthält
-`app-debug.apk`) und `wear-debug-apk` (enthält `wear-debug.apk`). Beide ZIPs entpacken.
+(`android-ci.yml`, letzter grüner Lauf → *Artifacts*): schneller Build `app-release-apk`
+(enthält `app-release.apk`) und `wear-release-apk` (enthält `wear-release.apk`), Debug-Build
+`app-debug-apk` und `wear-debug-apk`. ZIPs entpacken. Handy und Uhr am besten mit derselben
+Build-Art und demselben Stand betreiben.
 
 ---
 
-## 8. Wenn etwas nicht klappt
+## 9. Wenn etwas nicht klappt
 
 | Problem | Lösung |
 |---------|--------|

@@ -491,4 +491,9 @@
     <string name="widget_shopping_no_list">Keine Einkaufsliste</string>
     <string name="widget_today_title">Helga – %1$s</string>
     <string name="widget_no_recipe">Kein Rezept geplant</string>
+
+    <!-- Versionszeile in den Einstellungen (plattform A7) -->
+    <string name="settings_version">Version %1$s (Build %2$d) · %3$s</string>
+    <string name="build_release">schneller Build</string>
+    <string name="build_debug">Debug-Build</string>
 </resources>

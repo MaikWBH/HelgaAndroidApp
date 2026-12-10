@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import com.helga.android.ui.theme.accentPrimaryColors
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.helga.android.BuildConfig
 import com.helga.android.R
 import com.helga.android.data.local.entity.QuickEmojiEntity
 import com.helga.android.data.local.entity.ShoppingListEntity
@@ -744,6 +745,19 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_reset_local_data))
                 }
             }
+
+            // Letzte Zeile: welche Version und welcher Build installiert ist (plattform A7).
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(
+                    R.string.settings_version,
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE,
+                    stringResource(if (BuildConfig.DEBUG) R.string.build_debug else R.string.build_release),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             Spacer(Modifier.height(24.dp))
         }

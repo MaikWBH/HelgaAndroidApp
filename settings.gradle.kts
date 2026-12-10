@@ -24,4 +24,3 @@ rootProject.name = "HelgaAndroid"
 include(":app")
 include(":wear")
 include(":wear-protocol")
-// include(":benchmark")  // Deaktiviert wegen Plugin-Konflikt, später aktivieren

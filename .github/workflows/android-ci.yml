@@ -36,6 +36,9 @@ jobs:
       - name: Assemble debug APKs (phone + watch)
         run: ./gradlew :app:assembleDebug :wear:assembleDebug --no-daemon
 
+      - name: Assemble release APKs (phone + watch, schneller Build)
+        run: ./gradlew :app:assembleRelease :wear:assembleRelease --no-daemon
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
@@ -48,6 +51,20 @@ jobs:
         with:
           name: wear-debug-apk
           path: wear/build/outputs/apk/debug/wear-debug.apk
+          if-no-files-found: error
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload watch release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: wear-release-apk
+          path: wear/build/outputs/apk/release/wear-release.apk
           if-no-files-found: error
 
       - name: Upload lint report
@@ -71,10 +88,15 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -r server/requirements.txt
+        run: |
+          pip install -r server/requirements.txt
+          pip install pytest
 
       - name: Compile-check all modules
         run: python -m compileall -q server/app server/scripts
 
       - name: Import check (catches missing symbols/circular imports)
         run: python -c "import sys; sys.path.insert(0, 'server'); import app.main"
+
+      - name: Server tests
+        run: cd server && python -m pytest -q

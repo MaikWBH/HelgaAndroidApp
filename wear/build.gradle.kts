@@ -53,6 +53,8 @@ android {
         release {
             // Gleiche Signatur wie :app (siehe dort) — Voraussetzung für den Data Layer.
             signingConfig = signingConfigs.getByName("debug")
+            // Frage 19: gleicher Paketname wie Debug → drüberinstallieren, Verbindung zum Handy bleibt
+            applicationIdSuffix = ".debug"
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

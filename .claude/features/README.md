@@ -3,11 +3,12 @@
 Routing-Einstieg für die Feature-für-Feature-Verbesserung. Diese Datei ist die **einzige
 Stelle mit Gesamtstatus**; der inhaltliche Stand liegt jeweils im `plan.md` des Bereichs.
 
-**Stand:** 2026-12-09 · **Basis:** DB v38, 137 Kotlin-Dateien (app-Modul; dazu `:wear` mit 8 und
+**Stand:** 2026-12-10 · **Basis:** DB v38, 153 Kotlin-Dateien (app-Modul; dazu `:wear` mit 8 und
 `:wear-protocol` mit 1 Kotlin-Datei), 25 Room-Entities — alle elf Bereiche interviewt
 
-➡️ **Womit anfangen?** [ROADMAP.md](ROADMAP.md) — offen ist nur der Nachtrag vom 2026-12-09
-(schneller Build, schlanker Sync, schnell erfassen: 10 Punkte, ein gemeinsamer Plan).
+➡️ **Womit anfangen?** [ROADMAP.md](ROADMAP.md) — alle Punkte sind umgesetzt; der Nachtrag vom
+2026-12-09 (schneller Build, schlanker Sync, schnell erfassen: 10 Punkte) wartet noch auf die
+Abnahme auf dem Gerät (Testliste 6.10 in [doku/installation-handy-und-uhr.md](../../doku/installation-handy-und-uhr.md)).
 
 ---
 
@@ -47,7 +48,7 @@ Ein Bereich, der zu groß wird, darf aufgeteilt werden — dann neuen Ordner nac
 | 8 | Statistik | [statistik](statistik/plan.md) | erledigt | 0 offen (3 erledigt) | ⭐ |
 | 9 | Sync | [sync](sync/plan.md) | erledigt | 0 offen (9 erledigt) | ⭐⭐ |
 | 10 | Einstellungen & Onboarding | [einstellungen](einstellungen/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |
-| 11 | Plattform-Integration | [plattform](plattform/plan.md) | erledigt | 1 offen (9 erledigt) | ⭐ |
+| 11 | Plattform-Integration | [plattform](plattform/plan.md) | erledigt | 0 offen (10 erledigt) | ⭐ |
 
 **Alle Interviews abgeschlossen** (2026-08-30). Die Reihenfolge der Umsetzung steht jetzt in
 [ROADMAP.md](ROADMAP.md); die Bereichspläne bleiben die Heimat der Details und der Statuspflege.

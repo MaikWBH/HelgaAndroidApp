@@ -8,6 +8,11 @@ Store kommt sie einmalig per **ADB** auf die Uhr. Updates gehen genauso.
 - Handy und Uhr sind gekoppelt (Galaxy-Wearable-App) und im **selben WLAN**.
 - Aus GitHub Actions (letzter grüner Lauf → *Artifacts*): `app-debug-apk` und `wear-debug-apk`.
   Beide ZIPs entpacken → `app-debug.apk` und `wear-debug.apk`.
+- Oder den **schnellen Build** (Release): `app-release-apk` und `wear-release-apk` →
+  `app-release.apk` und `wear-release.apk`. Gleicher Paketname und gleiche Signatur wie der
+  Debug-Build, er legt sich also einfach darüber (Daten und Kopplung bleiben). Für die Uhr gilt
+  dann überall unten `wear-release.apk` statt `wear-debug.apk`. Details:
+  [installation-handy-und-uhr.md, Abschnitt 7](installation-handy-und-uhr.md#7-schneller-build-release--umstieg-und-rückweg).
 
 > ⚠️ Beide APKs haben denselben Paketnamen (`com.helga.android.debug`). Das ist Absicht, sonst
 > können Handy und Uhr nicht miteinander reden. Deshalb **niemals** `wear-debug.apk` aufs Handy

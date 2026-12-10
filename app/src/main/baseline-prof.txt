@@ -1,0 +1,2 @@
+HSPLcom/helga/android/**->**(**)**
+Lcom/helga/android/**;

@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 1 offen (9 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
+> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 0 offen (10 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -14,7 +14,7 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 | Einstieg | `app/src/main/kotlin/com/helga/android/MainActivity.kt`, `app/src/main/kotlin/com/helga/android/HelgaNavGraph.kt` (21 Routen), `app/src/main/AndroidManifest.xml` |
 | Build | `app/build.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `app/proguard-rules.pro` |
 | CI | `.github/workflows/android-ci.yml` |
-| Benchmark | `benchmark/` — **verwaist** (nicht in `settings.gradle.kts`, nie gebaut), wird in A7 entfernt; Baseline-Profil ab A7 als `app/src/main/baseline-prof.txt` |
+| Baseline-Profil | `app/src/main/baseline-prof.txt` (Regeln für den App-Code, seit A7); das verwaiste Modul `benchmark/` ist mit A7 entfallen |
 
 ## Ist-Analyse
 
@@ -42,12 +42,16 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
   Rezepte, Wochenplan) — Bons, Statistik, Märkte und Einstellungen werden über andere Wege
   erreicht.
 - **Build:** R8 (Vollmodus) mit Resource Shrinking und ausgebauten Proguard-Regeln im
-  Release-Build, `versionCode` aus dem Git-Commit-Count, fester Debug-Keystore für
-  gleichbleibende APK-Signatur. **Korrektur 2026-12-09:** Der Release-Build wird nirgends gebaut —
-  CI und Nutzer verwenden nur den Debug-Build. Ein Baseline-Profil für den App-Code gibt es nicht;
-  das Benchmark-Modul ist nicht eingebunden (siehe Befunde 2026-12-09).
+  Release-Build („schneller Build“), `versionCode` aus dem Git-Commit-Count, fester
+  Debug-Keystore für gleichbleibende APK-Signatur. Seit A7 (2026-12-10) trägt der Release-Build
+  denselben Paketnamen wie der Debug-Build (`com.helga.android.debug`, Handy und Uhr) und
+  ersetzt ihn beim Drüberinstallieren; das Handy-Release enthält nur ARM-Bibliotheken, ein
+  Baseline-Profil (`baseline-prof.txt`) kompiliert den App-Code beim Installieren vor. Die
+  Einstellungen zeigen unten Version und Build-Art.
 - **Diagnose im Debug-Build:** StrictMode und LeakCanary.
-- **CI:** Lint, Unit-Tests und APK-Bau pro Push; die Debug-APK wird als Artefakt hochgeladen.
+- **CI:** Lint, Unit-Tests und APK-Bau pro Push; Debug- und Release-APKs von Handy und Uhr werden
+  als Artefakte hochgeladen (`app-debug-apk`, `wear-debug-apk`, `app-release-apk`,
+  `wear-release-apk`). Der Server-Job prüft Syntax und Importe und lässt `pytest` laufen.
 - **Datenschutz:** Die Room-Datenbank ist vom Android-Auto-Backup ausgenommen.
 - **App-Symbol:** Adaptives Symbol aus drei Vektoren — grüner Verlauf (`#43A047` → `#1B5E20`),
   weißer Kochtopf mit orangem Streifen und Dampf, dazu eine einfarbige Ebene für Themen-Symbole
@@ -393,12 +397,21 @@ genutzt, aber kein Änderungswunsch geäußert. Seit 2026-12-09 gewünscht (Vors
 [sync](../sync/plan.md) A5–A9 und [einkaufsliste](../einkaufsliste/plan.md) A8:
 [A7-schneller-build-schlanker-sync-schnell-erfassen.md](A7-schneller-build-schlanker-sync-schnell-erfassen.md).
 
-- [ ] **A7** — Schneller Build (Release) für Handy und Uhr (Frage 19): Paketname bleibt
+- [x] **A7** — Schneller Build (Release) für Handy und Uhr (Frage 19): Paketname bleibt
       `com.helga.android.debug`, R8 und Ressourcen-Shrinking wie vorhanden, Baseline-Profil-Regeln
       für den App-Code, nur ARM-Bibliotheken, Keep-Regel mit Konstruktor für Glance-Aktionen,
       Version und Build-Art in den Einstellungen, CI baut und lädt zusätzlich `app-release-apk`
       und `wear-release-apk` hoch (Debug bleibt), `benchmark/` entfernen, Installationsanleitung um
-      Umstieg und Rückweg ergänzen · M · Impact hoch
+      Umstieg und Rückweg ergänzen · M · Impact hoch — **umgesetzt (2026-12-10):** `release` in
+      `app/` und `wear/` mit `applicationIdSuffix = ".debug"`, Handy nur `arm64-v8a` und
+      `armeabi-v7a`, `app/src/main/baseline-prof.txt`, Versionszeile unten in den Einstellungen,
+      CI baut und lädt Release zusätzlich hoch, Server-Job mit `pytest`, `benchmark/` samt
+      Katalog-Einträgen entfernt, Anleitung Abschnitt 7 und Testliste 6.10. Geprüft am gebauten
+      Stand: Paketname `com.helga.android.debug` bei Handy und Uhr, alle drei APKs mit derselben
+      Signatur (`4edf2cd1…e220`), Handy-Release 29,9 MiB (≈ 31 MB) statt 83,6 MiB, Uhr 1,4 MiB,
+      Startprofil 18 188 Zeilen (`baseline.prof` 8 495 Bytes), R8 behält den Konstruktor von
+      `CheckItemAction`. Abweichung: Gradle-Heap 2 → 4 GB, weil R8 im Vollmodus zusammen mit
+      lintVital im 2-GB-Daemon in einen `OutOfMemoryError` lief. Auf dem Gerät noch nicht geprüft.
 - [x] **A8** — Widget „Einkaufsliste“ und Heute-Widget reparieren: neues Widget mit der aktiven
       Liste (dieselbe Quelle wie die Uhr), offene Artikel nach Gang, Antippen hakt ab, „+“ öffnet
       die Schnelleingabe, Mikrofon die Spracheingabe, Kopfzeile die Liste. Beide Widgets lesen
