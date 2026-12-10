@@ -1,6 +1,6 @@
 # Feature: Plattform-Integration
 
-> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 2 offen (8 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
+> **Status:** Interview erledigt · Symbol-Frage erledigt (1/1) · Fragen „Schnell erfassen“ erledigt (2/2) · **Aufgaben:** 1 offen (9 erledigt) · **Stand:** 2026-12-09 · **Priorität:** ⭐
 
 Alles, was die App mit dem Gerät und der Auslieferung verbindet: Widget, Wear OS, Share-Target,
 Build und CI. Kein Fachbereich, sondern die Hülle.
@@ -18,7 +18,12 @@ Build und CI. Kein Fachbereich, sondern die Hülle.
 
 ## Ist-Analyse
 
-- **Widget:** `TodayRecipeWidget` zeigt das für heute geplante Rezept auf dem Startbildschirm.
+- **Widget:** `TodayRecipeWidget` zeigt das für heute geplante Rezept auf dem Startbildschirm, ein
+  Tipp öffnet das Rezept (ohne Rezept den Wochenplan). `ShoppingListWidget` zeigt die offenen
+  Artikel der aktiven Liste nach Gang (dieselbe Quelle wie die Uhr), Antippen hakt ab, „+“ und
+  Mikrofon öffnen die Schnelleingabe. Beide lesen über Hilt (`WidgetEntryPoint`) und werden vom
+  `WidgetUpdater` bei jeder Änderung und kurz nach Mitternacht neu gezeichnet (A8, seit
+  2026-12-10).
 - **Wear OS:** Eigenes `:wear`-Modul mit Data-Layer-Bridge zur Handy-App (Paketname identisch mit
   `:app`, gemeinsamer Vertrag in `:wear-protocol`). Die Uhr zeigt die zuletzt am Handy geöffnete
   Liste mit aufklappbaren Gängen in Markt-Reihenfolge, Abhaken, „Erledigte löschen", „Alle
@@ -127,7 +132,8 @@ und zielt zudem auf `com.helga.android`. Die Release-APK enthält nur die Profil
 **R8-Vollmodus und Widget-Aktionen.** `gradle.properties` schaltet `android.enableR8.fullMode`
 ein. Glance bringt `-keep public class * extends …ActionCallback` mit — im Vollmodus hält das den
 leeren Konstruktor nicht mehr fest, den Glance per Reflexion aufruft. Eine Widget-Aktion
-(Antippen = abhaken, A8) kann im Release-Build sonst abstürzen.
+(Antippen = abhaken, A8) kann im Release-Build sonst abstürzen. → Keep-Regel mit Konstruktor
+steht seit A8 in `app/proguard-rules.pro`.
 
 **Heute-Widget:**
 - `TodayRecipeWidget.kt:38` öffnet bei jeder Aktualisierung eine neue Room-Instanz
@@ -136,6 +142,7 @@ leeren Konstruktor nicht mehr fest, den Glance per Reflexion aufruft. Eine Widge
   bis zu einer Stunde lang das alte Rezept (`updatePeriodMillis`).
 - Texte stehen fest im Kotlin-Code („Kein Rezept geplant“).
 - Ein Tipp öffnet die App auf der Startseite statt beim Rezept.
+- → Alle vier Punkte behoben mit A8 (2026-12-10).
 
 **Teilen und Startweg.** `MainActivity.resolveSharedUrl` akzeptiert nur Text, der mit `http`
 beginnt — „Schau mal: https://…“ aus WhatsApp wird ignoriert, eine geteilte Einkaufsliste als
@@ -392,11 +399,21 @@ genutzt, aber kein Änderungswunsch geäußert. Seit 2026-12-09 gewünscht (Vors
       Version und Build-Art in den Einstellungen, CI baut und lädt zusätzlich `app-release-apk`
       und `wear-release-apk` hoch (Debug bleibt), `benchmark/` entfernen, Installationsanleitung um
       Umstieg und Rückweg ergänzen · M · Impact hoch
-- [ ] **A8** — Widget „Einkaufsliste“ und Heute-Widget reparieren: neues Widget mit der aktiven
+- [x] **A8** — Widget „Einkaufsliste“ und Heute-Widget reparieren: neues Widget mit der aktiven
       Liste (dieselbe Quelle wie die Uhr), offene Artikel nach Gang, Antippen hakt ab, „+“ öffnet
       die Schnelleingabe, Mikrofon die Spracheingabe, Kopfzeile die Liste. Beide Widgets lesen
       über Hilt statt eine zweite Datenbank zu öffnen, aktualisieren sich sofort bei Änderungen,
-      Texte kommen aus `strings.xml`, ein Tipp aufs Heute-Widget öffnet das Rezept · M · Impact hoch
+      Texte kommen aus `strings.xml`, ein Tipp aufs Heute-Widget öffnet das Rezept · M · Impact hoch —
+      **umgesetzt (2026-12-10):** `ActiveListSnapshotSource` (aus `WearSyncPublisher` gelöst, Uhr
+      und Widget teilen sie), `WidgetEntryPoint`, `ShoppingListWidget` mit `CheckItemAction`
+      (`ShoppingRepository.setChecked`, danach Sync), `WidgetUpdater` (Liste entprellt 500 ms,
+      Heute-Widget über `dayTicks` und `WeekplanDao.observeTodayRecipe`, das gelöschte Rezepte
+      überspringt), Keep-Regel für Widget-Aktionen. Abweichungen: Beide Widgets sammeln ihre Daten
+      zusätzlich live in der Komposition, weil Glance bei laufender Sitzung (mind. 45 s)
+      `provideGlance` nicht erneut ausführt — sonst bliebe ein zweiter Haken stehen; das
+      Heute-Widget vergleicht Datum und Rezept, damit der Wochentag auch bei gleichem Rezept
+      wechselt. Tests: `DayTicksTest`, `ShoppingRepositoryQuickCaptureTest` (+3). Auf dem Gerät
+      noch nicht geprüft.
 - [x] **A9** — App-Kürzel beim langen Drücken aufs App-Symbol: „Artikel eintippen“, „Artikel
       sprechen“, „Wochenplan“ · S · Impact mittel — **umgesetzt (2026-12-09):** `AppShortcuts.kt`
       veröffentlicht die Kürzel in `MainActivity.onCreate` über `ShortcutManagerCompat`

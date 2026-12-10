@@ -80,6 +80,19 @@
                 android:resource="@xml/today_recipe_widget_info" />
         </receiver>
 
+        <!-- Widget „Einkaufsliste“ zum Abhaken (plattform A8). -->
+        <receiver
+            android:name=".ui.widget.ShoppingListWidgetReceiver"
+            android:exported="true"
+            android:label="@string/shopping_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shopping_list_widget_info" />
+        </receiver>
+
         <!-- Verarbeitet Aktionen der Uhr-App (Haken, Löschen) und Snapshot-Anfragen,
              siehe WearPaths im :wear-protocol-Modul. -->
         <service

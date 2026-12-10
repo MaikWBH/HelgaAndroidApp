@@ -55,5 +55,11 @@
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
+# Glance-Widget-Aktionen werden per Reflexion mit leerem Konstruktor erzeugt; im R8-Vollmodus
+# hält Glances eigene Regel den Konstruktor nicht fest (plattform A8).
+-keep public class * extends androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}
+
 # Timber – kein Code im Release, aber die Klassen müssen behalten werden
 -dontwarn com.jakewharton.timber.**

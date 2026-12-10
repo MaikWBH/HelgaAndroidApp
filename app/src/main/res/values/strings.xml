@@ -484,4 +484,11 @@
     <string name="shortcut_voice_item_long">Artikel sprechen</string>
     <string name="shortcut_weekplan_short">Wochenplan</string>
     <string name="shortcut_weekplan_long">Wochenplan öffnen</string>
+
+    <!-- Widgets (plattform A8) -->
+    <string name="widget_shopping_description">Einkaufsliste zum Abhaken</string>
+    <string name="widget_shopping_all_done">Alles erledigt</string>
+    <string name="widget_shopping_no_list">Keine Einkaufsliste</string>
+    <string name="widget_today_title">Helga – %1$s</string>
+    <string name="widget_no_recipe">Kein Rezept geplant</string>
 </resources>

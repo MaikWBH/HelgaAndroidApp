@@ -45,6 +45,16 @@ interface WeekplanDao {
     @Query("SELECT wr.recipeId FROM weekplan_days wd INNER JOIN weekplan_recipes wr ON wr.weekplanDayId = wd.id WHERE wd.planDate = :date AND wd.deleted = 0 AND wr.deleted = 0 ORDER BY wr.position ASC LIMIT 1")
     fun observeTodayRecipeId(date: String): Flow<String?>
 
+    /** Wie [observeTodayRecipeId], überspringt aber gelöschte Rezepte und liefert den Namen mit (Heute-Widget). */
+    @Query(
+        "SELECT r.id AS id, r.name AS name FROM weekplan_days wd " +
+            "INNER JOIN weekplan_recipes wr ON wr.weekplanDayId = wd.id " +
+            "INNER JOIN recipes r ON r.id = wr.recipeId AND r.deleted = 0 " +
+            "WHERE wd.planDate = :date AND wd.deleted = 0 AND wr.deleted = 0 " +
+            "ORDER BY wr.position ASC LIMIT 1"
+    )
+    fun observeTodayRecipe(date: String): Flow<TodayRecipeRow?>
+
     @Query("SELECT * FROM weekplan_recipes WHERE weekplanDayId = :dayId AND deleted = 0 ORDER BY position ASC")
     suspend fun recipesForDay(dayId: String): List<WeekplanRecipeEntity>
 
@@ -163,3 +173,6 @@ interface WeekplanDao {
     @Query("UPDATE weekplan_day_marker_assignments SET dirty = 0 WHERE id IN (:ids)")
     suspend fun clearMarkerAssignmentDirty(ids: List<String>)
 }
+
+/** Rezept des Tages für das Heute-Widget. */
+data class TodayRecipeRow(val id: String, val name: String)

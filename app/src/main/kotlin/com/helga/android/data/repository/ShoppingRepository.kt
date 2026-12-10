@@ -136,6 +136,18 @@ class ShoppingRepository @Inject constructor(
     }
 
     /**
+     * Setzt den Haken eines Artikels (Widget „Einkaufsliste“, plattform A8).
+     * @return false, wenn der Artikel fehlt, gelöscht ist oder schon so steht — dann ändert sich nichts.
+     */
+    suspend fun setChecked(itemId: String, checked: Boolean): Boolean {
+        val item = shoppingDao.findItemById(itemId) ?: return false
+        val newValue = if (checked) 1 else 0
+        if (item.deleted == 1 || item.isChecked == newValue) return false
+        shoppingDao.upsertItem(item.copy(isChecked = newValue, updatedAt = System.currentTimeMillis(), dirty = 1))
+        return true
+    }
+
+    /**
      * „Rückgängig“ nach einer Schnellerfassung: löscht (soft) die angegebenen Artikel. Fehlende
      * oder schon gelöschte werden übersprungen — etwa wenn der Sync sie inzwischen entfernt hat.
      */
