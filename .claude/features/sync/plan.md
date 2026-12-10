@@ -302,6 +302,17 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
       Room-Spalte heißt `is_favorite`, die Abfragen lesen sie als `is_favorite AS isFavorite`.
       Tests: `server/tests/test_sync_recipe_extras.py` (3), `LocalFieldMergeTest` (7), fünf neue
       Fälle in `SyncEngineTest`.
+      **Nachbesserung nach dem Abschluss-Review (2026-12-10):** Die alte App leert Favorit und
+      Notizen, wenn sie ein Rezept vom Server übernimmt. Wird der Server vor allen Handys
+      aktualisiert, verliert ein Handy mit alter App seine Werte an den Rezepten, die ein schon
+      aktualisiertes Handy hochgeladen hat; danach sah es die fremden Werte nicht (gleicher
+      Zeitstempel) und hätte sie beim nächsten Bearbeiten überschrieben. Jetzt vereint der erste
+      Abgleich auch Rezepte mit gleichem Zeitstempel, ein lokal neueres Rezept bekommt Favorit und
+      Notizen des Servers dazu (`RecipeDao.uniteFavoriteAndNotes`), und eine Vereinigung, die erst
+      aus der Antwort auf den Upload entsteht, bleibt zum Hochladen markiert — mit einem
+      Zeitstempel über dem des Servers (`uploadIfUnitedDiffers`). Die Anleitung verlangt beim
+      Update auf diesen Stand: erst alle Handys, zuletzt der Server. Tests: drei neue Fälle in
+      `SyncEngineTest`.
 
 ## Entscheidungen
 

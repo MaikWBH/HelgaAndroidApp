@@ -126,7 +126,19 @@ class SyncEngine @Inject constructor(
     }
 
     private suspend fun applyServerChanges(response: SyncPullResponse, uniteRecipeExtras: Boolean) {
-        val recipeWinners = filterServerWins(response.recipes, { syncDao.recipeTimestamps() }) { it.id to it.updatedAt }
+        // Erster Abgleich (Abschluss-Review C1): auch bei gleichem Zeitstempel vereinen – eine alte
+        // App leert Favorit und Notizen beim Abholen, ohne den Zeitstempel zu ändern.
+        val recipeWinners = filterServerWins(
+            response.recipes, { syncDao.recipeTimestamps() }, includeEqual = uniteRecipeExtras,
+        ) { it.id to it.updatedAt }
+        // Lokal neuere Rezepte behalten ihre Fassung, bekommen beim ersten Abgleich aber Favorit
+        // und Notizen des Servers dazu.
+        val recipesKeptLocal = if (uniteRecipeExtras) {
+            val winnerIds = recipeWinners.mapTo(HashSet()) { it.id }
+            response.recipes.filter { it.id !in winnerIds }
+        } else {
+            emptyList()
+        }
         val ingredientWinners = filterServerWins(response.recipeIngredients, { syncDao.ingredientTimestamps() }) { it.id to it.updatedAt }
         val instructionWinners = filterServerWins(response.recipeInstructions, { syncDao.instructionTimestamps() }) { it.id to it.updatedAt }
         val tagWinners = filterServerWins(response.recipeTags, { syncDao.tagTimestamps() }) { it.id to it.updatedAt }
@@ -152,7 +164,7 @@ class SyncEngine @Inject constructor(
         val markerWinners = filterServerWins(response.weekplanDayMarkers, { syncDao.weekplanDayMarkerTimestamps() }) { it.id to it.updatedAt }
         val markerAssignmentWinners = filterServerWins(response.weekplanDayMarkerAssignments, { syncDao.weekplanDayMarkerAssignmentTimestamps() }) { it.id to it.updatedAt }
 
-        if (recipeWinners.isEmpty() && ingredientWinners.isEmpty() &&
+        if (recipeWinners.isEmpty() && recipesKeptLocal.isEmpty() && ingredientWinners.isEmpty() &&
             instructionWinners.isEmpty() && tagWinners.isEmpty() && categoryWinners.isEmpty() &&
             listWinners.isEmpty() && itemWinners.isEmpty() &&
             storeWinners.isEmpty() && aisleWinners.isEmpty() && aisleProductWinners.isEmpty() &&
@@ -166,12 +178,25 @@ class SyncEngine @Inject constructor(
 
         database.withTransaction {
             // sync A9: gerätelokale Felder im selben Schritt lesen, damit der Upsert sie behält.
-            val recipeLocal = recipeWinners.map { it.id }.chunked(LOCAL_FIELDS_CHUNK)
+            val recipeLocal = (recipeWinners + recipesKeptLocal).map { it.id }.chunked(LOCAL_FIELDS_CHUNK)
                 .flatMap { syncDao.recipeLocalFields(it) }.associateBy { it.id }
             val receiptLocal = receiptWinners.map { it.id }.chunked(LOCAL_FIELDS_CHUNK)
                 .flatMap { syncDao.receiptLocalFields(it) }.associateBy { it.id }
             if (recipeWinners.isNotEmpty()) {
-                recipeDao.upsertRecipes(recipeWinners.map { it.toEntityKeeping(recipeLocal[it.id], uniteRecipeExtras) })
+                val now = System.currentTimeMillis()
+                recipeDao.upsertRecipes(
+                    recipeWinners.map { dto ->
+                        val entity = dto.toEntityKeeping(recipeLocal[dto.id], uniteRecipeExtras)
+                        if (uniteRecipeExtras) entity.uploadIfUnitedDiffers(dto, now) else entity
+                    },
+                )
+            }
+            for (dto in recipesKeptLocal) {
+                val local = recipeLocal[dto.id] ?: continue
+                val (favorite, notes) = dto.unitedExtras(local)
+                if (favorite != local.isFavorite || notes != local.personalNotes) {
+                    recipeDao.uniteFavoriteAndNotes(dto.id, favorite, notes)
+                }
             }
             if (ingredientWinners.isNotEmpty()) recipeDao.upsertIngredients(ingredientWinners.map { it.toEntity() })
             if (instructionWinners.isNotEmpty()) recipeDao.upsertInstructions(instructionWinners.map { it.toEntity() })
@@ -292,18 +317,21 @@ class SyncEngine @Inject constructor(
      * Server-Datensätze, die neuer sind als der lokale Stand (LWW). Die lokalen Zeitstempel werden
      * nur gelesen, wenn der Server für die Tabelle etwas geschickt hat (sync A6) – bei einem
      * normalen Abgleich sind die meisten der 25 Listen leer. `inline`, damit [localTimestamps]
-     * den suspend-DAO aufrufen darf.
+     * den suspend-DAO aufrufen darf. [includeEqual]: auch Datensätze mit gleichem Zeitstempel
+     * (nur beim ersten Abgleich von Favorit und Notizen).
      */
     private inline fun <T> filterServerWins(
         remote: List<T>,
         localTimestamps: () -> List<com.helga.android.data.local.dao.TimestampRow>,
+        includeEqual: Boolean = false,
         crossinline keyOf: (T) -> Pair<String, Long>,
     ): List<T> {
         if (remote.isEmpty()) return emptyList()
         val localMap = localTimestamps().associate { it.id to it.updatedAt }
         return remote.filter { item ->
             val (id, remoteTs) = keyOf(item)
-            remoteTs > (localMap[id] ?: 0L)
+            val localTs = localMap[id] ?: 0L
+            remoteTs > localTs || (includeEqual && remoteTs == localTs)
         }
     }
 }

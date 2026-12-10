@@ -64,6 +64,11 @@ interface RecipeDao {
     @Query("UPDATE recipes SET dirty = 1, updatedAt = :now WHERE deleted = 0 AND (is_favorite = 1 OR personalNotes != '')")
     suspend fun markFavoritesAndNotesDirty(now: Long): Int
 
+    // Abschluss-Review C1: erster Abgleich – ein lokal neueres Rezept bekommt Favorit und Notizen
+    // des Servers dazu und geht mit der Vereinigung hoch.
+    @Query("UPDATE recipes SET is_favorite = :favorite, personalNotes = :notes, dirty = 1 WHERE id = :id")
+    suspend fun uniteFavoriteAndNotes(id: String, favorite: Int, notes: String)
+
     @Query("UPDATE recipes SET lastServings = :servings, updatedAt = :updatedAt, dirty = 1 WHERE id = :id")
     suspend fun updateLastServings(id: String, servings: Int, updatedAt: Long)
 

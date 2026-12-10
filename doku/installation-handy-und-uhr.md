@@ -43,12 +43,13 @@ dieselbe Version und dieselbe Signatur. Genau das braucht die Verbindung zwische
 ## 1. Vorbereitung
 
 1. **Handy und Uhr** sind gekoppelt (Galaxy-Wearable-App) und beide im **selben WLAN**.
-2. **Server:** In diesem Build wurde kein Server-Code geändert. Läuft dein Server aber noch mit
-   einem Stand **vor** dem Wochenplan-Update „Tag abhängen / Schloss" (Commit `7f02a17`), den
-   Server vorher aktualisieren: Tag setzen und pushen (`git tag vX.Y.Z && git push --tags`), im
-   Homelab-Repo `scripts/app.sh bump helga vX.Y.Z` und auf dem Server `scripts/deploy.sh`
-   (siehe `server/Makefile`, Ziel `deploy`). Danach prüfen: `make -C server status`.
-   Reihenfolge immer: **erst Server, dann Handy, dann Uhr.**
+2. **Server:** Dieser Stand ändert auch den Server (Favoriten und Notizen wandern mit, Sync per
+   GZip). Aktualisiert wird er über das Homelab-Repo: Tag setzen und pushen
+   (`git tag vX.Y.Z && git push --tags`), im Homelab-Repo `scripts/app.sh bump helga vX.Y.Z` und
+   auf dem Server `scripts/deploy.sh` (`make -C server deploy` zeigt diese Schritte nur an).
+   Danach prüfen: `make -C server status`.
+   Reihenfolge **bei diesem Update: erst alle Handys, dann die Uhr, zuletzt der Server** — warum,
+   steht in Abschnitt 7. Sonst gilt: erst Server, dann Handy, dann Uhr.
 3. **Sync-Stand sichern:** Öffne die Handy-App und tippe in *Einstellungen → Synchronisation*
    auf **Jetzt synchronisieren**. So sind alle lokalen Änderungen auf dem Server, falls bei der
    Installation etwas schiefgeht.
@@ -242,14 +243,14 @@ Diese Punkte sind bisher nur gebaut und per Unit-Test geprüft — auf einem Ger
 nicht.
 - [ ] Release-APK über die Debug-App installieren (Abschnitt 7): Rezepte, Listen, Einstellungen
       und die Uhr-Verbindung sind noch da; in den Einstellungen steht unten „schneller Build“.
-- [ ] Erster Sync nach dem Update auf **beiden** Handys: Die Favoriten beider Handys sind danach
-      auf beiden gesetzt; ein neuer Stern auf Handy A erscheint nach dem Sync auf Handy B, eine
-      Notiz von B auf A.
+- [ ] Erster Sync nach dem Update (Reihenfolge aus Abschnitt 7) auf **beiden** Handys: Die
+      Favoriten und Notizen beider Handys sind danach auf beiden; ein neuer Stern auf Handy A
+      erscheint nach dem Sync auf Handy B, eine Notiz von B auf A.
 - [ ] Zehn Artikel schnell hintereinander abhaken: Auf dem anderen Handy kommen alle an.
 - [ ] Flugmodus: Rezeptbilder bleiben sichtbar.
 - [ ] Aus WhatsApp „Milch, 2 Zwiebeln und Butter“ teilen → Vorschau mit drei Haken. Einen
       Chefkoch-Link mit Begleittext teilen → Rezept-Import. Danach drehen: keine zweite Vorschau.
-- [ ] Mikrofon in der Schnelleingabe: „Milch, zwei Liter Wasser und Brot“ → drei Artikel;
+- [ ] Mikrofon in der Schnelleingabe: „Milch und zwei Liter Wasser und Brot“ → drei Artikel;
       „Rückgängig“ entfernt alle drei.
 - [ ] App-Symbol lange drücken: drei Kürzel („Eintippen“, „Sprechen“, „Wochenplan“), jedes
       funktioniert — auch bei schon offener App.
@@ -292,15 +293,18 @@ Beim Debug-Build steht dort „Debug-Build“.
 bleiben alle Daten. Eine ältere APK lehnt Android ab (`INSTALL_FAILED_VERSION_DOWNGRADE`, siehe
 Abschnitt 9).
 
-**Server:** Für den neuen Sync (Favoriten und Notizen wandern mit, Sync per GZip) den Server neu
-bauen:
+**Server:** Für den neuen Sync (Favoriten und Notizen wandern mit, Sync per GZip) den Server
+aktualisieren — über das Homelab-Repo wie in Abschnitt 1 (`make -C server deploy` zeigt die
+Schritte an, rollt aber nichts aus).
 
-```bash
-cd server && make deploy
-```
-
-Die Reihenfolge von App und Server ist egal: Solange der Server die Neuerung noch nicht kennt,
-verhält sich die App wie bisher.
+**Reihenfolge, wenn mehr als ein Handy Helga nutzt:** erst auf **allen** Handys die neue App
+installieren, dann den Server aktualisieren. Danach auf jedem Handy einmal *Einstellungen →
+Synchronisation → Jetzt synchronisieren*: Das erste Handy lädt seine Favoriten und Notizen hoch,
+das zweite vereint sie mit seinen eigenen, beim nächsten Abgleich hat das erste auch die des
+zweiten. Solange der Server die Neuerung noch nicht kennt, verhält sich die neue App wie bisher.
+Umgekehrt — erst der Server, und ein Handy hat noch die alte App — verliert dieses Handy beim
+Abgleich seine Sterne und Notizen an den Rezepten, die ein schon aktualisiertes Handy hochgeladen
+hat. Mit nur einem Handy ist die Reihenfolge egal.
 
 **Startprofil:** Der schnelle Build ist sofort schneller. Sein Startprofil wirkt voll, sobald
 Android die App im Leerlauf optimiert hat (meist über Nacht am Ladegerät). Mit PC geht es sofort:
@@ -315,7 +319,8 @@ adb shell cmd package compile -m speed-profile -f com.helga.android.debug
 
 Immer **beide** APKs aus demselben Build installieren, immer in dieser Reihenfolge:
 
-1. Server aktualisieren, falls sich `server/` geändert hat (`cd server && make deploy`).
+1. Server aktualisieren, falls sich `server/` geändert hat (Homelab-Weg aus Abschnitt 1) —
+   beim Update auf diesen Stand ausnahmsweise erst nach den Handys (Abschnitt 7).
 2. **Handy**-APK (Schritt 2).
 3. **Uhr**-APK (Schritte 3, 4a oder 4b; `install -r` behält die Daten).
 

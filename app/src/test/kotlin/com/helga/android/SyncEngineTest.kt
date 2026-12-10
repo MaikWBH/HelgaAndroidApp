@@ -355,6 +355,69 @@ class SyncEngineTest {
         coVerify(exactly = 0) { recipeDao.markFavoritesAndNotesDirty(any()) }
     }
 
+    // Abschluss-Review C1: Server zuerst aktualisiert, Handy B noch mit der alten App. Die alte App
+    // hat Favorit und Notizen beim Abholen geleert, der Zeitstempel ist aber gleich dem des Servers.
+    @Test
+    fun `first merge also unites a recipe whose local timestamp equals the server's`() = runTest {
+        coEvery { syncDao.recipeTimestamps() } returns listOf(TimestampRow("r1", 200L))
+        coEvery { syncDao.recipeLocalFields(any()) } returns listOf(RecipeLocalFields("r1", 0, "", ""))
+        coEvery { api.pull(any()) } returns pullWithRecipe(
+            RecipeDto(id = "r1", updatedAt = 200L, isFavorite = 1, personalNotes = "A"),
+            features = listOf("recipe_extras"),
+        )
+
+        engine.runFullSync()
+
+        coVerify {
+            recipeDao.upsertRecipes(match {
+                val r = it.single()
+                r.isFavorite == 1 && r.personalNotes == "A" && r.dirty == 0
+            })
+        }
+    }
+
+    // Abschluss-Review C1: lokal neuer (offline bearbeitet) – die Fassung des Servers gilt nicht,
+    // aber Favorit und Notizen des Servers dürfen beim Hochladen nicht verloren gehen.
+    @Test
+    fun `first merge adds server favorite and notes to a locally newer recipe`() = runTest {
+        coEvery { syncDao.recipeTimestamps() } returns listOf(TimestampRow("r1", 300L))
+        coEvery { syncDao.recipeLocalFields(any()) } returns listOf(RecipeLocalFields("r1", 0, "B", ""))
+        coEvery { api.pull(any()) } returns pullWithRecipe(
+            RecipeDto(id = "r1", updatedAt = 200L, isFavorite = 1, personalNotes = "A"),
+            features = listOf("recipe_extras"),
+        )
+
+        engine.runFullSync()
+
+        coVerify(exactly = 0) { recipeDao.upsertRecipes(any()) }
+        coVerify { recipeDao.uniteFavoriteAndNotes("r1", 1, "A\n\nB") }
+    }
+
+    // Abschluss-Review C1: Ein anderes Gerät war schneller (oder seine Uhr geht vor). Die Vereinigung
+    // muss beim nächsten Abgleich hoch – mit einem Zeitstempel, der den des Servers schlägt.
+    @Test
+    fun `united values that lost a push conflict stay marked for the next upload`() = runTest {
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L, features = listOf("recipe_extras"))
+        coEvery { recipeDao.dirtyRecipes() } returns listOf(
+            RecipeEntity(id = "r1", updatedAt = 1_000L, isFavorite = 1, personalNotes = "B", dirty = 1),
+        )
+        coEvery { syncDao.recipeTimestamps() } returns listOf(TimestampRow("r1", 1_000L))
+        coEvery { syncDao.recipeLocalFields(any()) } returns listOf(RecipeLocalFields("r1", 1, "B", ""))
+        coEvery { api.push(any()) } returns SyncPullResponse(
+            serverTs = 501L,
+            recipes = listOf(RecipeDto(id = "r1", updatedAt = 2_000L, isFavorite = 0, personalNotes = "A")),
+        )
+
+        engine.runFullSync()
+
+        coVerify {
+            recipeDao.upsertRecipes(match {
+                val r = it.single()
+                r.isFavorite == 1 && r.personalNotes == "A\n\nB" && r.dirty == 1 && r.updatedAt > 2_000L
+            })
+        }
+    }
+
     @Test
     fun `a server receipt keeps the local image and source`() = runTest {
         coEvery { syncDao.receiptTimestamps() } returns listOf(TimestampRow("b1", 100L))
