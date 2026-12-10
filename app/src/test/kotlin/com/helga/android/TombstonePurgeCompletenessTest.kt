@@ -56,11 +56,24 @@ class TombstonePurgeCompletenessTest {
             .map { it.groupValues[1] }
             .filter { it != "purgeTombstones" }
             .toList()
-        assertTrue("Nur ${queries.size} purge-Abfragen gefunden", queries.size >= 28)
+        assertTrue("Nur ${queries.size} purge-Abfragen gefunden", queries.size >= 25)
 
         val body = source.substringAfter("fun purgeTombstones").substringBefore("\n    }\n")
         val notCalled = queries.filterNot { body.contains("$it(") }
 
         assertTrue("purgeTombstones ruft nicht auf: $notCalled", notCalled.isEmpty())
+    }
+
+    // Abschluss-Review I2: Kinder eines gelöschten Rezepts oder einer gelöschten Liste sind keine
+    // Löschmarker. Holt ein anderes Gerät die Eltern-Zeile zurück, schickt der Server die
+    // unveränderten Kinder nicht noch einmal – aufgeräumt wären sie auf diesem Handy verloren.
+    @Test
+    fun `purging removes only tombstones, never live rows`() {
+        val deletes = Regex("""DELETE FROM (\w+) WHERE ([^"]*)"""").findAll(syncDaoSource()).toList()
+        assertTrue("Nur ${deletes.size} DELETE-Abfragen gefunden", deletes.size >= 25)
+
+        val live = deletes.filterNot { it.groupValues[2].startsWith("deleted = 1 AND dirty = 0") }.map { it.value }
+
+        assertTrue("Löscht lebende Zeilen: $live", live.isEmpty())
     }
 }

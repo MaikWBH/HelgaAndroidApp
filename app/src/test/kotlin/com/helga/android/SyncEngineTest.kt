@@ -25,6 +25,7 @@ import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApi
 import com.helga.android.data.remote.SyncApiFactory
 import com.helga.android.data.remote.dto.ReceiptDto
+import com.helga.android.data.remote.dto.ReceiptItemDto
 import com.helga.android.data.remote.dto.RecipeDto
 import com.helga.android.data.remote.dto.RecipeFeedbackDto
 import com.helga.android.data.remote.dto.SyncPullResponse
@@ -416,6 +417,38 @@ class SyncEngineTest {
                 r.isFavorite == 1 && r.personalNotes == "A\n\nB" && r.dirty == 1 && r.updatedAt > 2_000L
             })
         }
+    }
+
+    // Abschluss-Review I3: Der Bon ist auf diesem Handy schon endgültig aufgeräumt (sync A8), eine
+    // seiner Positionen kommt später noch einmal vom Server. Sie verletzte den Fremdschlüssel, die
+    // Transaktion schlüge fehl – bei jedem weiteren Abgleich wieder.
+    @Test
+    fun `a receipt item whose receipt is gone is skipped instead of breaking the sync`() = runTest {
+        coEvery { syncDao.receiptTimestamps() } returns listOf(TimestampRow("b1", 100L))
+        coEvery { api.pull(any()) } returns SyncPullResponse(
+            serverTs = 500L,
+            receiptItems = listOf(
+                ReceiptItemDto(id = "i1", receiptId = "b1", updatedAt = 200L),
+                ReceiptItemDto(id = "i9", receiptId = "b9", updatedAt = 200L),
+            ),
+        )
+
+        engine.runFullSync()
+
+        coVerify { receiptDao.upsertItems(match { items -> items.map { it.id } == listOf("i1") }) }
+    }
+
+    @Test
+    fun `a receipt item arriving together with its receipt is kept`() = runTest {
+        coEvery { api.pull(any()) } returns SyncPullResponse(
+            serverTs = 500L,
+            receipts = listOf(ReceiptDto(id = "b2", updatedAt = 200L)),
+            receiptItems = listOf(ReceiptItemDto(id = "i2", receiptId = "b2", updatedAt = 200L)),
+        )
+
+        engine.runFullSync()
+
+        coVerify { receiptDao.upsertItems(match { items -> items.map { it.id } == listOf("i2") }) }
     }
 
     @Test

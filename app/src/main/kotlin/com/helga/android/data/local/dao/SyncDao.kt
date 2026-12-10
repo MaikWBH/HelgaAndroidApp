@@ -174,16 +174,10 @@ interface SyncDao {
     @Query("DELETE FROM off_products WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff")
     suspend fun purgeOffProducts(cutoff: Long): Int
 
-    // Kinder, deren Eltern-Zeile fehlt: RecipeRepository.softDelete und ShoppingRepository.deleteList
-    // markieren nur die Eltern, die Kinder blieben sonst nach dem Aufräumen ewig liegen.
-    @Query("DELETE FROM recipe_ingredients WHERE dirty = 0 AND recipeId NOT IN (SELECT id FROM recipes)")
-    suspend fun purgeOrphanIngredients(): Int
-
-    @Query("DELETE FROM recipe_instructions WHERE dirty = 0 AND recipeId NOT IN (SELECT id FROM recipes)")
-    suspend fun purgeOrphanInstructions(): Int
-
-    @Query("DELETE FROM shopping_items WHERE dirty = 0 AND listId NOT IN (SELECT id FROM shopping_lists)")
-    suspend fun purgeOrphanShoppingItems(): Int
+    // Keine Abfrage für Kinder ohne Eltern-Zeile (Abschluss-Review I2): RecipeRepository.softDelete
+    // und ShoppingRepository.deleteList markieren nur die Eltern, die Kinder bleiben lebendig. Holt
+    // ein anderes Gerät die Eltern-Zeile zurück, schickt der Server die unveränderten Kinder nicht
+    // noch einmal – aufgeräumt wären sie auf diesem Handy verloren.
 
     // Bilddateien der Zeilen, die gleich endgültig gelöscht werden (vor purgeTombstones lesen).
     @Query("SELECT localImageUri FROM recipes WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff AND localImageUri != ''")
@@ -192,7 +186,7 @@ interface SyncDao {
     @Query("SELECT localImageUri FROM receipts WHERE deleted = 1 AND dirty = 0 AND updatedAt < :cutoff AND localImageUri != ''")
     suspend fun purgeableReceiptImages(cutoff: Long): List<String>
 
-    /** Alle Aufräum-Abfragen in einer Transaktion: Kinder vor Eltern, Waisen zuletzt. Summe der Löschungen. */
+    /** Alle Aufräum-Abfragen in einer Transaktion, Kinder vor Eltern. Summe der Löschungen. */
     @Transaction
     suspend fun purgeTombstones(cutoff: Long): Int {
         val deleted = listOf(
@@ -221,9 +215,6 @@ interface SyncDao {
             purgeReceipts(cutoff),
             purgeMonthlyBudgets(cutoff),
             purgeOffProducts(cutoff),
-            purgeOrphanIngredients(),
-            purgeOrphanInstructions(),
-            purgeOrphanShoppingItems(),
         )
         return deleted.sum()
     }

@@ -285,6 +285,15 @@ A5 → A8. Umsetzungsplan gemeinsam mit plattform A7–A10 und einkaufsliste A8:
       (`AppPreferences.lastTombstonePurgeAt()`). Tests: `TombstonePurgeCompletenessTest` (2),
       `TombstonePurgerTest` (3). Bekannte Restlücke: Schlagworte, Kategorien, Vorräte, Gänge und
       Gang-Produkte gelöschter Eltern bleiben als Waisen liegen (klein, bei Bedarf nachziehen).
+      **Nachbesserung nach dem Abschluss-Review (2026-12-10):** Das Abräumen von Zutaten, Schritten
+      und Einkaufsartikeln ohne Eltern-Zeile ist wieder entfernt. Holt ein anderes Gerät ein
+      Rezept oder eine Liste zurück, schickt der Server die unveränderten Kinder nicht noch einmal;
+      aufgeräumt fehlten sie auf diesem Handy. Aufgeräumt werden nur noch Löschmarker — Kinder
+      gelöschter Eltern bleiben wie vor A8 liegen (wie die Restlücke oben). Der Sync überspringt
+      Bon-Positionen, deren Bon auf dem Handy schon aufgeräumt ist; vorher verletzten sie den
+      Fremdschlüssel, und jeder weitere Abgleich wäre gescheitert. Tests:
+      `TombstonePurgeCompletenessTest` „purging removes only tombstones, never live rows“, zwei
+      neue Fälle in `SyncEngineTest`.
 - [x] **A9** — Favorit und persönliche Notizen mitsyncen (Frage 9): Server-Spalten `is_favorite`
       und `personal_notes` (fehlen die Felder in einem Push — alte App —, bleibt der Serverwert
       erhalten); `RecipeDto` mit beiden Feldern; beim Übernehmen einer Server-Version bleibt das

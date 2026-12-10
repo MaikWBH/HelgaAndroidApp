@@ -217,7 +217,15 @@ class SyncEngine @Inject constructor(
             if (historyWinners.isNotEmpty()) recipeHistoryDao.upsertAll(historyWinners.map { it.toEntity() })
             if (feedbackWinners.isNotEmpty()) recipeFeedbackDao.upsertAll(feedbackWinners.map { it.toEntity() })
             if (receiptWinners.isNotEmpty()) receiptDao.upsertReceipts(receiptWinners.map { it.toEntityKeeping(receiptLocal[it.id]) })
-            if (receiptItemWinners.isNotEmpty()) receiptDao.upsertItems(receiptItemWinners.map { it.toEntity() })
+            if (receiptItemWinners.isNotEmpty()) {
+                // Abschluss-Review I3: Eine Position, deren Bon hier schon endgültig aufgeräumt ist
+                // (sync A8), verletzte den Fremdschlüssel; die Transaktion schlüge dann bei jedem
+                // Abgleich erneut fehl. Sie gehört zu einem gelöschten Bon und wird übersprungen.
+                val receiptIds = syncDao.receiptTimestamps().mapTo(HashSet()) { it.id }
+                receiptWinners.mapTo(receiptIds) { it.id }
+                val items = receiptItemWinners.filter { it.receiptId in receiptIds }
+                if (items.isNotEmpty()) receiptDao.upsertItems(items.map { it.toEntity() })
+            }
             if (budgetWinners.isNotEmpty()) monthlyBudgetDao.upsert(budgetWinners.first().toEntity())
             if (offProductWinners.isNotEmpty()) offProductDao.upsertAll(offProductWinners.map { it.toEntity() })
             if (markerWinners.isNotEmpty()) weekplanDao.upsertMarkers(markerWinners.map { it.toEntity() })
