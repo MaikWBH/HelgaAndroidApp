@@ -38,6 +38,23 @@
     <string name="recipe_actions">Aktionen</string>
     <string name="recipe_detail_back">Zurück</string>
     <string name="recipe_rating_none">Noch nicht bewertet</string>
+    <string name="recipe_cooked_last">Zuletzt gekocht %1$s · insgesamt %2$d×</string>
+    <string name="recipe_cooked_never">Noch nie gekocht</string>
+    <string name="weekplan_pick_cooked_last">Zuletzt %s</string>
+    <string name="cooked_ago_today">heute</string>
+    <string name="cooked_ago_yesterday">gestern</string>
+    <plurals name="cooked_ago_days">
+        <item quantity="one">vor %d Tag</item>
+        <item quantity="other">vor %d Tagen</item>
+    </plurals>
+    <plurals name="cooked_ago_weeks">
+        <item quantity="one">vor %d Woche</item>
+        <item quantity="other">vor %d Wochen</item>
+    </plurals>
+    <plurals name="cooked_ago_months">
+        <item quantity="one">vor %d Monat</item>
+        <item quantity="other">vor %d Monaten</item>
+    </plurals>
     <plurals name="recipe_rating_stars">
         <item quantity="one">%d Stern</item>
         <item quantity="other">%d Sterne</item>

@@ -5,7 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.preferences.AppPreferences
+import com.helga.android.data.model.CookedAgo
+import com.helga.android.data.model.cookedAgo
+import com.helga.android.data.repository.CookedStatsRepository
 import com.helga.android.data.repository.RecipeRepository
+import java.time.LocalDate
 import com.helga.android.data.repository.WeekplanRepository
 import com.helga.android.data.sync.SyncScheduler
 import com.helga.android.ui.recipes.SortOrder
@@ -30,6 +34,7 @@ class WeekplanRecipePickerViewModel @Inject constructor(
     private val weekplanRepository: WeekplanRepository,
     private val syncScheduler: SyncScheduler,
     preferences: AppPreferences,
+    cookedStatsRepository: CookedStatsRepository,
 ) : ViewModel() {
 
     val dayId: String = checkNotNull(savedStateHandle["dayId"])
@@ -66,6 +71,14 @@ class WeekplanRecipePickerViewModel @Inject constructor(
             it.description.contains(query, ignoreCase = true)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Wie lange das Rezept her ist (rezepte A13) — nur Rezepte, die schon gekocht wurden. */
+    val lastCooked: StateFlow<Map<String, CookedAgo>> = cookedStatsRepository.observeAll()
+        .map { stats ->
+            val today = LocalDate.now()
+            stats.mapValues { cookedAgo(it.value.lastCooked, today) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun addRecipe(recipeId: String) {
         viewModelScope.launch {

@@ -1,6 +1,6 @@
 # Feature: Rezepte
 
-> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · Fragerunde 2026-12-11 erledigt (6/6) · **Aufgaben:** 5 offen (12 erledigt) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · Fragerunde 2026-12-11 erledigt (6/6) · **Aufgaben:** 4 offen (13 erledigt) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
 
 Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
 
@@ -477,7 +477,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       `weekplanDao` im `RecipeListViewModel`, `onCookClick` an `RecipeListScreen`/`HelgaNavGraph` und
       der String `recipes_today_cook` entfernt.
 
-- [ ] **A13** — „Zuletzt gekocht“ (Idee 22, Fragen 14–15): im Rezeptdetail „Zuletzt gekocht vor 3
+- [x] **A13** — „Zuletzt gekocht“ (umgesetzt 2026-12-11, ohne Abweichung) (Idee 22, Fragen 14–15): im Rezeptdetail „Zuletzt gekocht vor 3
       Wochen · insgesamt 7×“ bzw. „Noch nie gekocht“, in der Rezeptauswahl des Wochenplans „Zuletzt
       vor 3 Wochen“. Gezählt: vergangene, nicht übersprungene Plantage und Bestätigungen in der
       Kochansicht, je Rezept und Tag einmal. Keine Migration · M · Impact mittel

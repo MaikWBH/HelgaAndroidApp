@@ -20,6 +20,9 @@ import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApiFactory
 import com.helga.android.data.remote.dto.AiClassifyRequest
 import com.helga.android.data.remote.dto.AiNutritionRequest
+import com.helga.android.data.model.CookedLine
+import com.helga.android.data.model.cookedLine
+import com.helga.android.data.repository.CookedStatsRepository
 import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.repository.ShoppingRepository
 import com.helga.android.data.repository.WeekplanRepository
@@ -69,6 +72,7 @@ class RecipeDetailViewModel @Inject constructor(
     private val preferences: AppPreferences,
     private val syncScheduler: SyncScheduler,
     private val serverReachability: ServerReachabilityMonitor,
+    cookedStatsRepository: CookedStatsRepository,
 ) : ViewModel() {
 
     val recipeId: String = checkNotNull(savedStateHandle["recipeId"])
@@ -115,6 +119,11 @@ class RecipeDetailViewModel @Inject constructor(
 
     val shoppingLists: StateFlow<List<ShoppingListEntity>> = shoppingRepository.observeLists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** „Zuletzt gekocht“ (rezepte A13); `null`, solange nichts geladen ist. */
+    val cooked: StateFlow<CookedLine?> = cookedStatsRepository.observe(recipeId)
+        .map { cookedLine(it, LocalDate.now()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _nutrition = MutableStateFlow<RecipeNutrition?>(null)
     val nutrition: StateFlow<RecipeNutrition?> = _nutrition.asStateFlow()

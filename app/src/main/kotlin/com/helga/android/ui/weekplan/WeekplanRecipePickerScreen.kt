@@ -59,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.helga.android.R
+import com.helga.android.data.model.CookedAgo
+import com.helga.android.ui.components.cookedAgoText
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.util.ImageUrls
 import com.helga.android.ui.recipes.SortOrder
@@ -77,6 +79,7 @@ fun WeekplanRecipePickerScreen(
     val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val lastCooked by viewModel.lastCooked.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -154,6 +157,7 @@ fun WeekplanRecipePickerScreen(
                         PickerRecipeCard(
                             recipe = recipe,
                             imageUrl = imageUrl,
+                            lastCooked = lastCooked[recipe.id],
                             onClick = { onRecipeClick(recipe.id) },
                             onPick = {
                                 viewModel.addRecipe(recipe.id)
@@ -240,6 +244,7 @@ private fun sortLabel(order: SortOrder) = stringResource(
 private fun PickerRecipeCard(
     recipe: RecipeEntity,
     imageUrl: String?,
+    lastCooked: CookedAgo?,
     onClick: () -> Unit,
     onPick: () -> Unit,
 ) {
@@ -263,6 +268,14 @@ private fun PickerRecipeCard(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = recipe.totalTime,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (lastCooked != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.weekplan_pick_cooked_last, cookedAgoText(lastCooked)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

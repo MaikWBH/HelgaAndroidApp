@@ -73,6 +73,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.helga.android.R
 import com.helga.android.data.local.entity.IngredientEntity
+import com.helga.android.data.model.CookedLine
+import com.helga.android.ui.components.cookedAgoText
 import com.helga.android.data.local.entity.InstructionEntity
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.local.entity.ShoppingListEntity
@@ -100,6 +102,7 @@ fun RecipeDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val serverReachable by viewModel.serverReachable.collectAsStateWithLifecycle()
+    val cooked by viewModel.cooked.collectAsStateWithLifecycle()
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val recipe = uiState.recipe
     val snackbarHostState = remember { SnackbarHostState() }
@@ -357,6 +360,7 @@ fun RecipeDetailScreen(
                     )
                 }
                 item { RatingSection(rating = recipe.rating, onRate = viewModel::rate) }
+                item { CookedSection(line = cooked) }
                 if (uiState.tags.isNotEmpty()) {
                     item { TagsSection(tags = uiState.tags) }
                 }
@@ -475,6 +479,21 @@ private fun RatingSection(rating: Int, onRate: (Int) -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun CookedSection(line: CookedLine?) {
+    val text = when (line) {
+        null -> return
+        CookedLine.Never -> stringResource(R.string.recipe_cooked_never)
+        is CookedLine.Last -> stringResource(R.string.recipe_cooked_last, cookedAgoText(line.ago), line.count)
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
