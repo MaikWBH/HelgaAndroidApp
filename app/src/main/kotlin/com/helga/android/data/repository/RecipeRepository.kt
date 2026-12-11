@@ -1,5 +1,6 @@
 package com.helga.android.data.repository
 
+import com.helga.android.data.local.dao.TagRow
 import com.helga.android.data.local.dao.RecipeDao
 import com.helga.android.data.local.entity.CategoryEntity
 import com.helga.android.data.local.entity.IngredientEntity
@@ -23,6 +24,7 @@ class RecipeRepository @Inject constructor(
     fun observeInstructions(recipeId: String): Flow<List<InstructionEntity>> = recipeDao.observeInstructions(recipeId)
     fun observeTags(recipeId: String): Flow<List<TagEntity>> = recipeDao.observeTags(recipeId)
     fun observeAllTagNames(): Flow<List<String>> = recipeDao.observeAllTagNames()
+    fun observeTagRows(): Flow<List<TagRow>> = recipeDao.observeTagRows()
     fun observeRecipeIdsByTag(tag: String): Flow<List<String>> = recipeDao.observeRecipeIdsByTag(tag)
     fun observeRecipeIdsByTags(tags: List<String>): Flow<List<String>> = recipeDao.observeRecipeIdsByTags(tags)
     fun observeRecipeIdsByTagOrIngredientSearch(query: String): Flow<List<String>> =

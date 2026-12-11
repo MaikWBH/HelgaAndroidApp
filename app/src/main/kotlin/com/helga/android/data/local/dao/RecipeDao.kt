@@ -30,6 +30,13 @@ interface RecipeDao {
     @Query("SELECT DISTINCT name FROM recipe_tags WHERE deleted = 0 ORDER BY name COLLATE NOCASE ASC")
     fun observeAllTagNames(): Flow<List<String>>
 
+    /** Alle Tags nicht gelöschter Rezepte als (Rezept, Name)-Paare — Grundlage der Tag-Übersicht (rezepte A16). */
+    @Query(
+        "SELECT t.recipeId AS recipeId, t.name AS name FROM recipe_tags t " +
+            "INNER JOIN recipes r ON r.id = t.recipeId WHERE t.deleted = 0 AND r.deleted = 0"
+    )
+    fun observeTagRows(): Flow<List<TagRow>>
+
     @Query("SELECT DISTINCT recipeId FROM recipe_tags WHERE name = :tag AND deleted = 0")
     fun observeRecipeIdsByTag(tag: String): Flow<List<String>>
 
@@ -182,3 +189,6 @@ interface RecipeDao {
         if (categories.isNotEmpty()) upsertCategories(categories)
     }
 }
+
+/** Ein Tag eines Rezepts. */
+data class TagRow(val recipeId: String, val name: String)

@@ -1,5 +1,7 @@
 package com.helga.android.ui.weekplan
 
+import com.helga.android.data.model.RecipeCategory
+import com.helga.android.data.model.recipeCategoryOf
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.local.entity.WeekplanConstraintsEntity
 import com.helga.android.data.local.entity.WeekplanDayEntity
@@ -20,18 +22,15 @@ import kotlin.random.Random
 /** Grobe Einordnung eines Rezepts für die Wochenbalance. */
 enum class ProteinCategory { MEAT, FISH, VEG, OTHER }
 
-private val MEAT_TYPES = setOf("fleisch", "meat", "geflügel", "poultry", "rind", "schwein")
-private val FISH_TYPES = setOf("fisch", "fish", "meeresfrüchte", "seafood")
-private val VEG_TYPES = setOf("vegetarisch", "vegetarian", "vegan")
 private val QUICK_EFFORTS = setOf("einfach", "easy", "schnell", "quick", "15min", "20min", "30min")
 private val FANCY_EFFORTS = setOf("aufwendig", "elaborate", "gourmet", "fancy")
 
 /** Englische und deutsche Synonyme, unabhängig von Groß-/Kleinschreibung. */
-fun proteinCategory(proteinType: String): ProteinCategory = when (proteinType.trim().lowercase()) {
-    in MEAT_TYPES -> ProteinCategory.MEAT
-    in FISH_TYPES -> ProteinCategory.FISH
-    in VEG_TYPES -> ProteinCategory.VEG
-    else -> ProteinCategory.OTHER
+fun proteinCategory(proteinType: String): ProteinCategory = when (recipeCategoryOf(proteinType)) {
+    RecipeCategory.MEAT -> ProteinCategory.MEAT
+    RecipeCategory.FISH -> ProteinCategory.FISH
+    RecipeCategory.VEGETARIAN, RecipeCategory.VEGAN -> ProteinCategory.VEG
+    null -> ProteinCategory.OTHER
 }
 
 val RecipeEntity.category: ProteinCategory get() = proteinCategory(proteinType)
