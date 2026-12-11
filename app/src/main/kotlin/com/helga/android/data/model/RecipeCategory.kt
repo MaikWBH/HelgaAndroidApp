@@ -23,3 +23,7 @@ fun recipeCategoryOf(proteinType: String): RecipeCategory? = when (proteinType.t
     "vegan" -> RecipeCategory.VEGAN
     else -> null
 }
+
+/** Neuer Wert für `proteinType` nach einem Tipp: erneutes Tippen auf die gewählte Kategorie löscht sie. */
+fun nextProteinType(current: String, tapped: RecipeCategory): String =
+    if (recipeCategoryOf(current) == tapped) "" else tapped.storedValue

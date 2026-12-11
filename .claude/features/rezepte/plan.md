@@ -1,6 +1,6 @@
 # Feature: Rezepte
 
-> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · Fragerunde 2026-12-11 erledigt (6/6) · **Aufgaben:** 3 offen (14 erledigt) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · Fragerunde 2026-12-11 erledigt (6/6) · **Aufgaben:** 0 offen (17 erledigt) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
 
 Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
 
@@ -491,11 +491,11 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Zähler; Favoriten, Sortierung und Tags im Filter-Blatt; aktive Blatt-Filter als Zeile mit ✕;
       „Keine Rezepte für diese Auswahl“ mit „Filter zurücksetzen“. Gilt für die Rezeptliste **und** die
       Rezeptauswahl im Wochenplan · M · Impact hoch
-- [ ] **A16** — Weniger Tags (Frage 18): Tags ohne Rücksicht auf Groß-/Kleinschreibung zusammenfassen;
+- [x] **A16** — Weniger Tags (Frage 18): Tags ohne Rücksicht auf Groß-/Kleinschreibung zusammenfassen;
       im Filter-Blatt höchstens 15 (angeheftete zuerst, dann die häufigsten, ohne Kategorie-Doppel);
       „Alle Tags (n)“ mit Suchfeld, Anzahl und Anheften (nur auf diesem Handy); Rezeptdetail höchstens
       5 Tags, Rest hinter „+n“ · M · Impact hoch
-- [ ] **A17** — (Rezeptliste umgesetzt 2026-12-11, Rezeptauswahl bzw. Rest folgt) Rezepte ohne Kategorie: Hinweis „n Rezepte ohne Kategorie – einordnen“ bei aktivem
+- [x] **A17** (umgesetzt 2026-12-11) — Rezepte ohne Kategorie: Hinweis „n Rezepte ohne Kategorie – einordnen“ bei aktivem
       Kategorie-Filter (öffnet die vorhandene KI-Einordnung, die jetzt auch Rezepte ohne Kategorie
       erfasst); im Formular Kategorie per vier Chips statt Freitext; Planer und Filter nutzen dieselbe
       Zuordnung · S · Impact mittel

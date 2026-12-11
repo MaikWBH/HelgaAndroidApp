@@ -286,6 +286,18 @@ läuft die App weiter und zeigt beim Abfotografieren den Hinweis „bitte den He
       auch auf der Uhr. Drei Artikel abhaken → „Erledigte löschen“ → „3 Artikel gelöscht ·
       Rückgängig“ → alle drei sind zurück, mit Haken.
 
+### 6.12 Rezepte einfacher finden
+Bisher nur gebaut und per Unit-Test geprüft — auf einem Gerät liefen diese Punkte noch nicht.
+- [ ] Rezeptliste: Oben stehen nur die Suche, Fleisch · Fisch · Vegetarisch · Vegan und der Filter-Knopf — keine Tags.
+- [ ] „Vegetarisch“ antippen: Auch vegane Rezepte erscheinen. Dazu „Fisch“: beide Gruppen.
+- [ ] Unter der gefilterten Liste: „… Rezepte ohne Kategorie – einordnen“ → Dialog → nach dem Einordnen erscheinen sie im passenden Filter.
+- [ ] Filter-Knopf: Favoriten, Sortierung und höchstens 15 Tags. „Alle Tags (n)“ → „pas“ suchen → „Pasta“ anheften → im Filter-Blatt steht „Pasta“ jetzt vorne.
+- [ ] Einen Tag und Favoriten wählen: Unter den Kategorien steht eine Zeile mit ✕; der Knopf zeigt „2“. ✕ entfernt den Filter.
+- [ ] Eine Auswahl ohne Treffer: „Keine Rezepte für diese Auswahl“ → „Filter zurücksetzen“ → alle Rezepte, Sortierung unverändert.
+- [ ] Ein Rezept mit vielen Tags (z. B. per Adresse importiert): höchstens 5 Tags, „+n“ klappt den Rest auf.
+- [ ] Rezept bearbeiten: „Kategorie“ mit vier Chips; ein zweiter Tipp auf den gewählten hebt die Wahl auf.
+- [ ] Wochenplan → „+“ an einem Tag: dieselbe Filterzeile; die Suche „Linsen“ findet auch Rezepte mit Linsen als Zutat.
+
 ## 7. Schneller Build (Release) — Umstieg und Rückweg
 
 Neben dem Debug-Build baut GitHub Actions jetzt auch einen **schnellen Build**: dieselbe App mit

@@ -1,5 +1,6 @@
 package com.helga.android.ui.recipes
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -104,6 +105,7 @@ fun RecipeDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val serverReachable by viewModel.serverReachable.collectAsStateWithLifecycle()
     val cooked by viewModel.cooked.collectAsStateWithLifecycle()
+    val shownTags by viewModel.shownTags.collectAsStateWithLifecycle()
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val recipe = uiState.recipe
     val snackbarHostState = remember { SnackbarHostState() }
@@ -363,8 +365,8 @@ fun RecipeDetailScreen(
                 }
                 item { RatingSection(rating = recipe.rating, onRate = viewModel::rate) }
                 item { CookedSection(line = cooked) }
-                if (uiState.tags.isNotEmpty()) {
-                    item { TagsSection(tags = uiState.tags) }
+                if (shownTags.visible.isNotEmpty()) {
+                    item { TagsSection(tags = shownTags) }
                 }
                 item { MetadataSection(recipe = recipe) }
                 item {
@@ -500,7 +502,9 @@ private fun CookedSection(line: CookedLine?) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagsSection(tags: List<TagEntity>) {
+private fun TagsSection(tags: DetailTags) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded) tags.visible + tags.hidden else tags.visible
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -508,10 +512,21 @@ private fun TagsSection(tags: List<TagEntity>) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        tags.forEach { tag ->
+        shown.forEach { name ->
             AssistChip(
                 onClick = {},
-                label = { Text(tag.name, style = MaterialTheme.typography.labelMedium) },
+                label = { Text(name, style = MaterialTheme.typography.labelMedium) },
+            )
+        }
+        if (!expanded && tags.hidden.isNotEmpty()) {
+            AssistChip(
+                onClick = { expanded = true },
+                label = {
+                    Text(
+                        stringResource(R.string.recipe_tags_more, tags.hidden.size),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                },
             )
         }
     }

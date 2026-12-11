@@ -113,6 +113,14 @@ class RecipeDetailViewModel @Inject constructor(
         state.copy(isCalculatingNutrition = isCalculatingNutrition, nutritionError = nutritionError)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecipeDetailUiState())
 
+    /** Höchstens fünf Tags sichtbar (rezepte A16), angeheftete zuerst, der Rest hinter „+n“. */
+    val shownTags: StateFlow<DetailTags> = combine(
+        repository.observeTags(recipeId),
+        repository.observeTagRows().map(::tagOverview),
+        preferences.pinnedRecipeTags,
+    ) { tags, overview, pinned -> detailTags(tags.map { it.name }, overview, pinned) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailTags(emptyList(), emptyList()))
+
     val serverUrl: StateFlow<String> = preferences.connection
         .map { it.serverUrl }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")

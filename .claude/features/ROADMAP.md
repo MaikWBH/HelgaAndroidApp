@@ -184,9 +184,9 @@ Rezeptauswahl im Wochenplan): nacheinander umsetzen, nicht gleichzeitig.
 | 1 ✅ | **rezepte A13** | „Zuletzt gekocht vor 3 Wochen · insgesamt 7×“ im Rezeptdetail, „Zuletzt vor 3 Wochen“ in der Rezeptauswahl | A13, Task 1–2 |
 | 2 ✅ | **rezepte A14** | Rezept abfotografieren: bis zu 3 Fotos, Vorschau, Speichern; Einordnung bricht nach einem Import nicht mehr ab | A13, Task 3–5 |
 | 3 ✅ | **einkaufsliste A9** | „Rückgängig“ nach dem Löschen eines Artikels und nach „Erledigte löschen“ | A13, Task 6 |
-| 4 | **rezepte A15** | Über der Liste nur Suche, Fleisch · Fisch · Vegetarisch · Vegan und ein Filter-Knopf; dasselbe in der Rezeptauswahl | A15, Task 1–4 |
-| 5 | **rezepte A16** | Weniger Tags: höchstens 15 im Filter, „Alle Tags (n)“ mit Suche und Anheften, Rezeptdetail höchstens 5 | A15, Task 2–5 |
-| 6 | **rezepte A17** | Hinweis „n Rezepte ohne Kategorie – einordnen“, Kategorie im Formular per Chips | A15, Task 3 und 5 |
+| 4 ✅ | **rezepte A15** | Über der Liste nur Suche, Fleisch · Fisch · Vegetarisch · Vegan und ein Filter-Knopf; dasselbe in der Rezeptauswahl | A15, Task 1–4 |
+| 5 ✅ | **rezepte A16** | Weniger Tags: höchstens 15 im Filter, „Alle Tags (n)“ mit Suche und Anheften, Rezeptdetail höchstens 5 | A15, Task 2–5 |
+| 6 ✅ | **rezepte A17** | Hinweis „n Rezepte ohne Kategorie – einordnen“, Kategorie im Formular per Chips | A15, Task 3 und 5 |
 
 ---
 

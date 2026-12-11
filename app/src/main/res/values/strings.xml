@@ -114,7 +114,8 @@
     <string name="recipe_form_tags">Tags</string>
     <string name="recipe_form_tag_input">Tag hinzufügen</string>
     <string name="recipe_form_source_url">Quell-URL</string>
-    <string name="recipe_form_protein_type">Protein-Typ</string>
+    <string name="recipe_form_category">Kategorie</string>
+    <string name="recipe_tags_more">+%d</string>
     <string name="recipe_form_season_fit">Saison</string>
     <string name="recipe_form_meal_slot">Mahlzeit</string>
     <string name="meal_slot_breakfast">Frühstück</string>

@@ -7,6 +7,7 @@ import com.helga.android.data.model.RecipeCategory.FISH
 import com.helga.android.data.model.RecipeCategory.MEAT
 import com.helga.android.data.model.RecipeCategory.VEGAN
 import com.helga.android.data.model.RecipeCategory.VEGETARIAN
+import com.helga.android.data.model.nextProteinType
 import com.helga.android.data.model.recipeCategoryOf
 import com.helga.android.ui.recipes.DetailTags
 import com.helga.android.ui.recipes.RecipeFilterSelection
@@ -115,5 +116,13 @@ class RecipeFilterTest {
     @Test fun `tags of deleted recipes are not counted`() {
         val sql = querySource("data/local/dao/RecipeDao.kt", "observeTagRows")
         listOf("INNER JOIN recipes", "t.deleted = 0", "r.deleted = 0").forEach { assertTrue(it, it in sql) }
+    }
+
+    @Test fun `tapping the chosen category again clears it`() =
+        assertEquals("", nextProteinType("fisch", RecipeCategory.FISH))
+
+    @Test fun `tapping a category replaces an old value`() {
+        assertEquals("vegan", nextProteinType("süß", RecipeCategory.VEGAN))
+        assertEquals("", nextProteinType("meat", RecipeCategory.MEAT))
     }
 }

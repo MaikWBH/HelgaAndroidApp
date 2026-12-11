@@ -1,5 +1,9 @@
 package com.helga.android.ui.recipes
 
+import com.helga.android.data.model.nextProteinType
+import com.helga.android.data.model.recipeCategoryOf
+import com.helga.android.data.model.RecipeCategory
+import androidx.compose.material3.FilterChip
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -64,7 +68,7 @@ import com.helga.android.ui.components.mealSlotLabel
 import com.helga.android.R
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecipeFormScreen(
     onBack: () -> Unit,
@@ -179,20 +183,31 @@ fun RecipeFormScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FormField(
-                    value = state.proteinType,
-                    onValueChange = viewModel::setProteinType,
-                    label = stringResource(R.string.recipe_form_protein_type),
-                    modifier = Modifier.weight(1f),
-                )
-                FormField(
-                    value = state.seasonFit,
-                    onValueChange = viewModel::setSeasonFit,
-                    label = stringResource(R.string.recipe_form_season_fit),
-                    modifier = Modifier.weight(1f),
-                )
+            Text(
+                stringResource(R.string.recipe_form_category),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            val chosenCategory = recipeCategoryOf(state.proteinType)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                RecipeCategory.entries.forEach { category ->
+                    FilterChip(
+                        selected = chosenCategory == category,
+                        onClick = {
+                            viewModel.setProteinType(nextProteinType(state.proteinType, category))
+                        },
+                        label = { Text(stringResource(category.labelRes())) },
+                    )
+                }
             }
+            FormField(
+                value = state.seasonFit,
+                onValueChange = viewModel::setSeasonFit,
+                label = stringResource(R.string.recipe_form_season_fit),
+                modifier = Modifier.fillMaxWidth(),
+            )
             FormField(
                 value = state.sourceUrl,
                 onValueChange = viewModel::setSourceUrl,
