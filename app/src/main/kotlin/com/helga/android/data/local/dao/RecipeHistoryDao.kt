@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.helga.android.data.local.entity.RecipeHistoryEntity
+import com.helga.android.data.model.RecipeDate
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,6 +22,10 @@ interface RecipeHistoryDao {
 
     @Query("SELECT * FROM recipe_history WHERE deleted = 0 AND cooked = 1 AND plannedDate >= :since")
     fun observeSince(since: String): Flow<List<RecipeHistoryEntity>>
+
+    /** Bestätigtes Kochen bis heute je Rezept und Datum (rezepte A13). */
+    @Query("SELECT DISTINCT recipeId AS recipeId, plannedDate AS date FROM recipe_history WHERE deleted = 0 AND cooked = 1 AND plannedDate <= :today")
+    fun observeConfirmedCookDates(today: String): Flow<List<RecipeDate>>
 
     @Query("SELECT DISTINCT recipeId FROM recipe_history WHERE deleted = 0 AND cooked = 1 AND plannedDate >= :since")
     suspend fun getRecentRecipeIds(since: String): List<String>

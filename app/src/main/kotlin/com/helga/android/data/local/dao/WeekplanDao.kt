@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.helga.android.data.local.entity.WeekplanDayEntity
+import com.helga.android.data.model.RecipeDate
 import com.helga.android.data.local.entity.WeekplanDayMarkerAssignmentEntity
 import com.helga.android.data.local.entity.WeekplanDayMarkerEntity
 import com.helga.android.data.local.entity.WeekplanExtraEntity
@@ -54,6 +55,14 @@ interface WeekplanDao {
             "ORDER BY wr.position ASC LIMIT 1"
     )
     fun observeTodayRecipe(date: String): Flow<TodayRecipeRow?>
+
+    /** Vergangene, nicht übersprungene Plantage mit ihren Rezepten (rezepte A13); heute zählt noch nicht. */
+    @Query(
+        "SELECT DISTINCT wr.recipeId AS recipeId, wd.planDate AS date FROM weekplan_days wd " +
+            "INNER JOIN weekplan_recipes wr ON wr.weekplanDayId = wd.id " +
+            "WHERE wd.planDate < :today AND wd.deleted = 0 AND wd.isSkipped = 0 AND wr.deleted = 0"
+    )
+    fun observePastPlannedDates(today: String): Flow<List<RecipeDate>>
 
     @Query("SELECT * FROM weekplan_recipes WHERE weekplanDayId = :dayId AND deleted = 0 ORDER BY position ASC")
     suspend fun recipesForDay(dayId: String): List<WeekplanRecipeEntity>
