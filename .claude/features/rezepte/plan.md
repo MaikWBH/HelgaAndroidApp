@@ -486,7 +486,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Format von `import-url` samt Einordnung), Vorschau wie beim Import per Adresse, danach öffnet sich
       das Rezept. Gemeinsamer Speicherweg für beide Importe; die Einordnung läuft unabhängig vom
       Bildschirm · L · Impact hoch
-- [ ] **A15** — Filterzeile vereinfachen (Fragen 17, 19): Suche wie heute, darunter Fleisch · Fisch ·
+- [ ] **A15** — (Rezeptliste umgesetzt 2026-12-11, Rezeptauswahl bzw. Rest folgt) Filterzeile vereinfachen (Fragen 17, 19): Suche wie heute, darunter Fleisch · Fisch ·
       Vegetarisch · Vegan (aus `proteinType`, Vegetarisch schließt vegan ein) und ein Filter-Knopf mit
       Zähler; Favoriten, Sortierung und Tags im Filter-Blatt; aktive Blatt-Filter als Zeile mit ✕;
       „Keine Rezepte für diese Auswahl“ mit „Filter zurücksetzen“. Gilt für die Rezeptliste **und** die
@@ -495,7 +495,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       im Filter-Blatt höchstens 15 (angeheftete zuerst, dann die häufigsten, ohne Kategorie-Doppel);
       „Alle Tags (n)“ mit Suchfeld, Anzahl und Anheften (nur auf diesem Handy); Rezeptdetail höchstens
       5 Tags, Rest hinter „+n“ · M · Impact hoch
-- [ ] **A17** — Rezepte ohne Kategorie: Hinweis „n Rezepte ohne Kategorie – einordnen“ bei aktivem
+- [ ] **A17** — (Rezeptliste umgesetzt 2026-12-11, Rezeptauswahl bzw. Rest folgt) Rezepte ohne Kategorie: Hinweis „n Rezepte ohne Kategorie – einordnen“ bei aktivem
       Kategorie-Filter (öffnet die vorhandene KI-Einordnung, die jetzt auch Rezepte ohne Kategorie
       erfasst); im Formular Kategorie per vier Chips statt Freitext; Planer und Filter nutzen dieselbe
       Zuordnung · S · Impact mittel

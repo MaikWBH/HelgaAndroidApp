@@ -14,33 +14,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,20 +39,18 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -88,35 +76,24 @@ fun RecipeListScreen(
     bottomPadding: Dp = 0.dp,
     viewModel: RecipeListViewModel = hiltViewModel(),
 ) {
-    val recipes by viewModel.recipes.collectAsStateWithLifecycle()
+    val filter = viewModel.filter
+    val recipes by filter.recipes.collectAsStateWithLifecycle()
+    val selection by filter.selection.collectAsStateWithLifecycle()
+    val hasRecipes by filter.hasRecipes.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
-    val allTagNames by viewModel.allTagNames.collectAsStateWithLifecycle()
-    val selectedTags by viewModel.selectedTags.collectAsStateWithLifecycle()
-    val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val showFavoritesOnly by viewModel.showFavoritesOnly.collectAsStateWithLifecycle()
     val unclassifiedCount by viewModel.unclassifiedCount.collectAsStateWithLifecycle()
     val unclassifiedRecipes by viewModel.unclassifiedRecipes.collectAsStateWithLifecycle()
+    val uncategorizedRecipes by viewModel.uncategorizedRecipes.collectAsStateWithLifecycle()
 
-    var showTagFilter by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
-    var showBulkClassifyDialog by remember { mutableStateOf(false) }
+    // Welche Liste der Sammel-Dialog zeigt: 0 = keiner, 1 = alle nicht eingeordneten, 2 = nur ohne Kategorie.
+    var bulkMode by remember { mutableIntStateOf(0) }
     var classifyProgress by remember { mutableStateOf(0 to 0) }
 
-    if (showTagFilter) {
-        TagFilterDialog(
-            allTags = allTagNames,
-            selectedTags = selectedTags,
-            onToggleTag = viewModel::toggleTag,
-            onClearAll = viewModel::clearTags,
-            onDismiss = { showTagFilter = false },
-        )
-    }
-
-    if (showBulkClassifyDialog) {
+    if (bulkMode != 0) {
         BulkClassifyDialog(
-            unclassifiedRecipes = unclassifiedRecipes,
+            unclassifiedRecipes = if (bulkMode == 2) uncategorizedRecipes else unclassifiedRecipes,
             isRunning = classifyProgress.first > 0,
             progress = classifyProgress,
             onConfirm = { selected ->
@@ -124,12 +101,12 @@ fun RecipeListScreen(
                     classifyProgress = current to total
                 }
                 if (classifyProgress.first == classifyProgress.second) {
-                    showBulkClassifyDialog = false
+                    bulkMode = 0
                     classifyProgress = 0 to 0
                 }
             },
             onDismiss = {
-                showBulkClassifyDialog = false
+                bulkMode = 0
                 classifyProgress = 0 to 0
             },
         )
@@ -153,7 +130,7 @@ fun RecipeListScreen(
                                 DropdownMenuItem(
                                     text = { Text("⚡ Alle klassifizieren ($unclassifiedCount)") },
                                     onClick = {
-                                        showBulkClassifyDialog = true
+                                        bulkMode = 1
                                         showOverflowMenu = false
                                     },
                                 )
@@ -186,37 +163,19 @@ fun RecipeListScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = viewModel::setSearchQuery,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                placeholder = { Text(stringResource(R.string.recipes_search_hint)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotBlank()) {
-                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear_search))
+            RecipeSearchAndFilter(filter)
+            val showUncategorizedHint = selection.categories.isNotEmpty() && uncategorizedRecipes.isNotEmpty()
+            if (recipes.isEmpty()) {
+                if (!hasRecipes) {
+                    EmptyState(modifier = Modifier.weight(1f))
+                } else {
+                    Column(modifier = Modifier.weight(1f)) {
+                        NoMatchingRecipes(onReset = filter::reset)
+                        if (showUncategorizedHint) {
+                            UncategorizedHint(uncategorizedRecipes.size) { bulkMode = 2 }
                         }
                     }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-            )
-            FilterBar(
-                selectedTags = selectedTags,
-                tagCount = allTagNames.size,
-                sortOrder = sortOrder,
-                showFavoritesOnly = showFavoritesOnly,
-                onOpenTagFilter = { showTagFilter = true },
-                onSortSelect = viewModel::setSortOrder,
-                onToggleFavorites = viewModel::toggleFavoritesFilter,
-                onClearFilter = { viewModel.clearTags(); if (showFavoritesOnly) viewModel.toggleFavoritesFilter() },
-            )
-            if (recipes.isEmpty()) {
-                EmptyState(modifier = Modifier.weight(1f))
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -230,110 +189,23 @@ fun RecipeListScreen(
                             onClick = { onRecipeClick(recipe.id) },
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilterBar(
-    selectedTags: Set<String>,
-    tagCount: Int,
-    sortOrder: SortOrder,
-    showFavoritesOnly: Boolean,
-    onOpenTagFilter: () -> Unit,
-    onSortSelect: (SortOrder) -> Unit,
-    onToggleFavorites: () -> Unit,
-    onClearFilter: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterChip(
-                selected = selectedTags.isEmpty() && !showFavoritesOnly,
-                onClick = onClearFilter,
-                label = { Text(stringResource(R.string.recipes_filter_all)) },
-            )
-            FilterChip(
-                selected = showFavoritesOnly,
-                onClick = onToggleFavorites,
-                label = { Text(stringResource(R.string.recipes_filter_favorites)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-            )
-            if (tagCount > 0) {
-                BadgedBox(
-                    badge = {
-                        if (selectedTags.isNotEmpty()) {
-                            Badge { Text(selectedTags.size.toString()) }
+                    if (showUncategorizedHint) {
+                        item(key = "uncategorized-hint") {
+                            UncategorizedHint(uncategorizedRecipes.size) { bulkMode = 2 }
                         }
-                    },
-                ) {
-                    FilterChip(
-                        selected = selectedTags.isNotEmpty(),
-                        onClick = onOpenTagFilter,
-                        label = { Text(stringResource(R.string.recipes_filter_tags)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.FilterList,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        },
-                    )
+                    }
                 }
             }
         }
-        SortButton(sortOrder = sortOrder, onSortSelect = onSortSelect)
     }
 }
 
 @Composable
-private fun SortButton(sortOrder: SortOrder, onSortSelect: (SortOrder) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                imageVector = Icons.Filled.Sort,
-                contentDescription = stringResource(R.string.recipes_sort),
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            SortOrder.entries.forEach { order ->
-                DropdownMenuItem(
-                    text = { Text(order.label()) },
-                    onClick = { onSortSelect(order); expanded = false },
-                    leadingIcon = if (order == sortOrder) {
-                        { Icon(Icons.Filled.Check, contentDescription = null) }
-                    } else null,
-                )
-            }
-        }
+private fun UncategorizedHint(count: Int, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(pluralStringResource(R.plurals.recipes_uncategorized_hint, count, count))
     }
 }
-
-@Composable
-private fun SortOrder.label() = stringResource(
-    when (this) {
-        SortOrder.NAME -> R.string.recipes_sort_name
-        SortOrder.RATING -> R.string.recipes_sort_rating
-        SortOrder.UPDATED -> R.string.recipes_sort_updated
-    }
-)
 
 @Composable
 private fun RecipeRow(
@@ -454,59 +326,6 @@ private fun EmptyState(modifier: Modifier = Modifier) {
             )
         }
     }
-}
-
-@Composable
-private fun TagFilterDialog(
-    allTags: List<String>,
-    selectedTags: Set<String>,
-    onToggleTag: (String) -> Unit,
-    onClearAll: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.recipes_filter_tags_title)) },
-        text = {
-            if (allTags.isEmpty()) {
-                Text(stringResource(R.string.recipes_filter_no_tags))
-            } else {
-                LazyColumn {
-                    items(allTags, key = { it }) { tag ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleTag(tag) }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = tag in selectedTags,
-                                onCheckedChange = { onToggleTag(tag) },
-                            )
-                            Text(
-                                text = tag,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.recipes_filter_done))
-            }
-        },
-        dismissButton = {
-            if (selectedTags.isNotEmpty()) {
-                TextButton(onClick = onClearAll) {
-                    Text(stringResource(R.string.recipes_filter_clear))
-                }
-            }
-        },
-    )
 }
 
 @Composable
