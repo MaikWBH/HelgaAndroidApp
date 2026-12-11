@@ -201,6 +201,18 @@ fun ShoppingListScreen(
                         if (result == SnackbarResult.ActionPerformed) viewModel.undoAdded(message.undoIds)
                     }
                 }
+                is ShoppingMessage.ItemsDeleted -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = message.name?.let { context.getString(R.string.shopping_item_deleted, it) }
+                                ?: context.resources.getQuantityString(R.plurals.items_deleted, message.count, message.count),
+                            actionLabel = context.getString(R.string.shopping_undo),
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(message.ids)
+                    }
+                }
             }
         }
     }

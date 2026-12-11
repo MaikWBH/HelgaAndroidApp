@@ -177,12 +177,31 @@ class ShoppingRepository @Inject constructor(
         )
     }
 
-    suspend fun deleteCheckedItems(listId: String) {
+    /** Löscht (soft) alle erledigten Artikel der Liste und liefert deren IDs (für „Rückgängig“). */
+    suspend fun deleteCheckedItems(listId: String): List<String> {
         val now = System.currentTimeMillis()
         val checked = shoppingDao.checkedItems(listId)
         if (checked.isNotEmpty()) {
             shoppingDao.upsertItems(checked.map { it.copy(deleted = 1, updatedAt = now, dirty = 1) })
         }
+        return checked.map { it.id }
+    }
+
+    /**
+     * „Rückgängig“ nach dem Löschen (einkaufsliste A9): holt gelöschte Artikel zurück. Haken, Menge
+     * und Gang bleiben; die Änderung geht beim nächsten Sync als neuere raus. Fehlende oder nicht
+     * gelöschte Artikel werden übersprungen. Liefert die Anzahl wiederhergestellter Artikel.
+     */
+    suspend fun restoreItems(ids: List<String>): Int {
+        val now = System.currentTimeMillis()
+        var restored = 0
+        ids.forEach { id ->
+            val item = shoppingDao.findItemById(id) ?: return@forEach
+            if (item.deleted == 0) return@forEach
+            shoppingDao.upsertItem(item.copy(deleted = 0, updatedAt = now, dirty = 1))
+            restored++
+        }
+        return restored
     }
 
     /**

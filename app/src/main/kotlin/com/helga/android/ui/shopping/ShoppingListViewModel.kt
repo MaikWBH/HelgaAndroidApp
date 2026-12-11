@@ -53,6 +53,9 @@ import javax.inject.Inject
 sealed interface ShoppingMessage {
     /** [count] Artikel angelegt; [undoIds] nicht leer = „Rückgängig“ möglich. */
     data class ItemsAdded(val count: Int, val undoIds: List<String>) : ShoppingMessage
+
+    /** [count] Artikel gelöscht ([name] bei einem einzelnen); [ids] für „Rückgängig“. */
+    data class ItemsDeleted(val count: Int, val name: String?, val ids: List<String>) : ShoppingMessage
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -477,6 +480,15 @@ class ShoppingListViewModel @Inject constructor(
         viewModelScope.launch {
             repository.softDeleteItem(item)
             syncScheduler.triggerOneShot()
+            _messages.send(ShoppingMessage.ItemsDeleted(1, item.name, listOf(item.id)))
+        }
+    }
+
+    fun undoDelete(ids: List<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.restoreItems(ids)
+            syncScheduler.triggerOneShot()
         }
     }
 
@@ -490,8 +502,9 @@ class ShoppingListViewModel @Inject constructor(
     fun deleteCheckedItems() {
         val listId = activeListId.value ?: return
         viewModelScope.launch {
-            repository.deleteCheckedItems(listId)
+            val ids = repository.deleteCheckedItems(listId)
             syncScheduler.triggerOneShot()
+            if (ids.isNotEmpty()) _messages.send(ShoppingMessage.ItemsDeleted(ids.size, null, ids))
         }
     }
 

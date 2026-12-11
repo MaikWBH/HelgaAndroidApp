@@ -264,6 +264,28 @@ nicht.
 
 ---
 
+### 6.11 Zuletzt gekocht, Rezept abfotografieren, Rückgängig
+Bisher nur gebaut und per Unit-Test geprüft — auf einem Gerät liefen diese Punkte noch nicht.
+**Fürs Abfotografieren zuerst den Server aktualisieren** (Version taggen und im Homelab
+ausrollen, siehe `server/CLAUDE.md` → „Deployment“). Die Reihenfolge ist egal: Mit altem Server
+läuft die App weiter und zeigt beim Abfotografieren den Hinweis „bitte den Helga-Server aktualisieren“.
+- [ ] Ein Rezept, das letzte Woche im Wochenplan stand: Das Detail zeigt „Zuletzt gekocht vor … ·
+      insgesamt …×“; ein nie geplantes Rezept „Noch nie gekocht“.
+- [ ] Rezeptauswahl im Wochenplan: Bei schon gekochten Rezepten steht „Zuletzt vor …“, bei den
+      anderen nichts. Ein Rezept, das nur heute im Plan steht, zählt erst ab morgen.
+- [ ] Kochansicht → „Fertig“ bei einem nie geplanten Rezept → Detail „Zuletzt gekocht heute · insgesamt 1×“.
+- [ ] Server aktualisiert: „+“ → „Rezept abfotografieren“ → ein Foto mit der Kamera, eines aus der
+      Galerie → „Rezept erkennen“ → Vorschau → „Speichern“ → das neue Rezept öffnet sich und hat
+      kurz darauf eine Kategorie.
+- [ ] In den Entwickleroptionen „Aktivitäten nicht speichern“ einschalten, dann ein Foto aufnehmen:
+      Nach der Rückkehr sind alle Fotos noch da. Danach die Option wieder ausschalten.
+- [ ] Server noch alt: Beim Erkennen erscheint „bitte den Helga-Server aktualisieren“.
+- [ ] Import per Adresse: Nach dem Speichern geht es sofort zurück — das Rezept bekommt trotzdem
+      eine Kategorie (vorher meist nicht).
+- [ ] Einkaufsliste: Artikel wegwischen → „„Milch“ gelöscht · Rückgängig“ → Artikel ist wieder da,
+      auch auf der Uhr. Drei Artikel abhaken → „Erledigte löschen“ → „3 Artikel gelöscht ·
+      Rückgängig“ → alle drei sind zurück, mit Haken.
+
 ## 7. Schneller Build (Release) — Umstieg und Rückweg
 
 Neben dem Debug-Build baut GitHub Actions jetzt auch einen **schnellen Build**: dieselbe App mit

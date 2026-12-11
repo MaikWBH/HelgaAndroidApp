@@ -498,6 +498,11 @@
     <string name="share_items_target">Liste: %1$s</string>
     <string name="share_items_cancel">Abbrechen</string>
     <string name="share_items_add">Hinzufügen (%1$d)</string>
+    <string name="shopping_item_deleted">„%s“ gelöscht</string>
+    <plurals name="items_deleted">
+        <item quantity="one">%d Artikel gelöscht</item>
+        <item quantity="other">%d Artikel gelöscht</item>
+    </plurals>
     <plurals name="items_added">
         <item quantity="one">%d Artikel hinzugefügt</item>
         <item quantity="other">%d Artikel hinzugefügt</item>

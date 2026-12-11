@@ -1,6 +1,6 @@
 # Feature: Einkaufsliste
 
-> **Status:** Interview erledigt · **Aufgaben:** 1 offen (7 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · **Aufgaben:** 0 offen (8 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
 
 Erster Bottom-Nav-Tab und Endpunkt des Kernablaufs Rezept → Wochenplan → Einkauf.
 
@@ -217,7 +217,7 @@ Freitext. Umsetzungsplan:
       „Rückgängig“ löscht sie wieder (`softDeleteItemsById`, überspringt inzwischen gelöschte).
       Die Meldung mit „Rückgängig“ bleibt länger stehen (lang statt kurz). Test:
       `ShoppingRepositoryQuickCaptureTest`. Auf dem Gerät noch nicht geprüft.
-- [ ] **A9** — Rückgängig beim Löschen (Idee 12 aus der Ideenliste vom 2026-12-09): Nach dem Löschen
+- [x] **A9** — Rückgängig beim Löschen (umgesetzt 2026-12-11) (Idee 12 aus der Ideenliste vom 2026-12-09): Nach dem Löschen
       eines Artikels und nach „Erledigte löschen“ zeigt die Hinweisleiste „„Milch“ gelöscht“ bzw. „3
       Artikel gelöscht“ mit „Rückgängig“; ein Tipp holt genau diese Artikel zurück, mit Haken wie
       vorher, auch auf der Uhr und den anderen Handys. Bisher gibt es „Rückgängig“ nur nach der
