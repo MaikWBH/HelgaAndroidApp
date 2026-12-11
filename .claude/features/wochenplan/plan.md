@@ -777,6 +777,11 @@ Umsetzungsplan (gemeinsam mit rezepte A11/A12 und plattform A6):
 
 _Weitere Aufgaben zu Frage 7 nach der Anschlussrunde._
 
+**Querverweis (2026-12-11):** Die Rezeptauswahl (`WeekplanRecipePickerScreen`,
+`WeekplanRecipePickerViewModel`) bekommt „Zuletzt gekocht“ ([rezepte](../rezepte/plan.md) A13) und
+dieselbe Filterzeile wie die Rezeptliste (rezepte A15) statt ihrer Zeile mit allen Tags. Geführt und
+abgehakt wird beides in rezepte.
+
 ## Entscheidungen
 
 | Datum | Entscheidung | Begründung |

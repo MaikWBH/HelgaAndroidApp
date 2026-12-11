@@ -1,6 +1,6 @@
 # Feature: Rezepte
 
-> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · **Aufgaben:** 0 offen (12 erledigt) · **Stand:** 2026-12-07 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · Fragerunde 2026-12-11 erledigt (6/6) · **Aufgaben:** 5 offen (12 erledigt) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
 
 Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
 
@@ -121,6 +121,35 @@ Felder in [sync](../sync/plan.md) A9.
 überschreibt sie nicht mehr. Beim ersten Sync nach dem Update werden die Werte beider Geräte
 zusammengeführt.
 
+### Befunde 2026-12-11 (Ideen 22, 23 und Rezeptsuche)
+
+- **„Gekocht“ kennt die App nur aus der Kochansicht.** `recipe_history.cooked = 1` entsteht nur mit
+  „Fertig“ (`RecipeCookViewModel.confirmCooked`). Der Wochenplan schreibt beim Planen zusätzlich
+  Einträge mit `cooked = 0` (`WeekplanViewModel.recordHistory`), die nach Tauschen oder „Rückgängig“
+  stehen bleiben (offen aus dem A17-Review in [wochenplan](../wochenplan/plan.md)). Für „Zuletzt
+  gekocht“ taugen sie deshalb nicht; verlässlich ist der Wochenplan selbst (`weekplan_days` +
+  `weekplan_recipes`, beide mit `deleted`, Tage mit `isSkipped`).
+- **Die Einordnung nach dem Import geht vermutlich verloren.** `UrlImportViewModel.save()` startet
+  `classifyRecipeAsync()` im `viewModelScope` und schließt direkt danach den Bildschirm (`onSuccess` →
+  `popBackStack`). Die Anfrage an `/api/ai/classify` wird damit in der Regel abgebrochen, bevor sie
+  zurückkommt; das Rezept bleibt ohne Kategorie. Aus dem Code gelesen, nicht am Gerät gemessen.
+  Außerdem setzt `save()` `mealSlot = "other"` fest und ignoriert `ImportedRecipeDto.mealSlot`.
+- **Bilder für die KI** baut nur `ReceiptRepository.encodeJpegBase64` (privat, 2000 px, Qualität 90).
+  Das Vision-Modell bekommt pro Aufruf genau ein Bild (`server/app/ai.py`, `_vision_once`).
+- **Lesezeit der App** für jede Server-Antwort: 60 s (`di/NetworkModule.kt`); der Server wartet bis zu
+  120 s auf das Vision-Modell.
+- **Zu viele Tags.** Der Import per Adresse übernimmt bis zu 20 Stichwörter der Webseite als Tags
+  (`server/app/ai.py`, `tags=raw_tags[:20]`). Der Tag-Dialog der Rezeptliste listet alle Tags
+  (`TagFilterDialog`), die Rezeptauswahl im Wochenplan zeigt alle als Chip-Zeile (`PickerFilterBar`),
+  das Rezeptdetail alle als Chips (`TagsSection`). `SELECT DISTINCT name` und `name IN (:tags)`
+  unterscheiden Groß- und Kleinschreibung: „Pasta“ und „pasta“ erscheinen zweimal.
+- **Die Kategorie liegt schon am Rezept:** `RecipeEntity.proteinType` mit `fleisch`, `fisch`,
+  `vegetarisch`, `vegan` (`server/app/ai.py`, `CLASSIFY_VALUES`), gesetzt von der KI-Einordnung oder im
+  Formular — dort als Freitextfeld „Protein-Typ“. Der Planer ordnet mit eigenen Synonymen
+  (`WeekplanPlanner.proteinCategory`), die Statistik mit einem eigenen `when` (`StatsViewModel`).
+- **Die Rezeptauswahl im Wochenplan** sucht nur in Name und Beschreibung, die Rezeptliste zusätzlich in
+  Tags und Zutaten (A5).
+
 ## Offene Fragen
 
 1. ~~Findest du ein Rezept über die Suche schnell genug, oder ist das Suchfeld zu versteckt?~~
@@ -213,6 +242,69 @@ immer (kein Zurücksetzen), die bisherigen Sterne sind vorausgefüllt; der Hinwe
 aus deiner Bewertung beim Kochen" entfällt; Sterne in Rezeptliste und Rezeptauswahl bleiben
 reine Anzeige.
 
+### Fragerunde 2026-12-11 (Ideen 22, 23 und Rezeptsuche)
+
+**Ausgangswunsch:** Ideen 22 („Zuletzt gekocht“), 23 („Rezept abfotografieren“) und 12 („Rückgängig in
+der Einkaufsliste“, geführt in [einkaufsliste](../einkaufsliste/plan.md) A9) umsetzen. Dazu ein zweiter
+Plan: „Die Suche bzw. das Filtern von Rezepten soll optimiert und vereinfacht werden. Ich will weniger
+Tags stehen haben und so etwas wie Gemüse, Fleisch, Fisch oder auch Vegan immer oben stehen haben.“
+Zwei Runden per `AskUserQuestion`.
+
+14. Was zählt für „Zuletzt gekocht“ als gekocht?
+
+    **Antwort:** **Geplant oder bestätigt** — ein vergangener Tag im Wochenplan mit dem Rezept oder
+    „Fertig“ in der Kochansicht.
+
+15. Wo steht „Zuletzt gekocht“?
+
+    **Antwort:** Im **Rezeptdetail und in der Rezeptauswahl des Wochenplans** (klein bei jedem
+    Rezept). Keine neue Sortierung.
+
+16. Wie viele Fotos gehören zu einem abfotografierten Rezept?
+
+    **Antwort:** **Bis zu 3** (Kamera oder Galerie), dann „Erkennen“ und eine Vorschau wie beim
+    Import per Adresse.
+
+17. Wie sieht es über der Rezeptliste aus?
+
+    **Antwort:** **Eine Zeile mit Fleisch, Fisch, Vegetarisch, Vegan und ein Filter-Knopf**;
+    Favoriten, Tags und Sortierung liegen dahinter. Zusatz: „Bedenke aber, dass zu viele Tags so eine
+    Übersicht unübersichtlich machen. Vielleicht hast du eine Idee, wie man dieses Problem umgehen
+    kann.“ → Vorschlag unter „Ohne Rückfrage entschieden“.
+
+18. Wie sollen weniger Tags erscheinen?
+
+    **Antwort:** **Nur die häufigsten Tags** im Filter, **eigene Tags anheften**, **Rezeptansicht
+    höchstens 5 Tags**. Der Import übernimmt die Stichwörter der Webseite weiterhin.
+
+19. Was durchsucht das Suchfeld?
+
+    **Antwort:** **Wie heute** — Name, Beschreibung, Zutaten und Tags (Idee 25 wird nicht umgesetzt).
+
+**Ohne Rückfrage entschieden** (Begründung unter „Entscheidungen“):
+- **Gegen die Tag-Flut** (Zusatz zu Frage 17): Auf dem Hauptbildschirm stehen nie Tags, nur die vier
+  Kategorien. Was im Filter gewählt ist, erscheint als kleine Zeile mit ✕, nur solange es aktiv ist.
+  Im Filter-Blatt stehen höchstens 15 Tags — erst die angehefteten, dann die häufigsten; Tags, die eine
+  Kategorie doppeln („Vegetarisch“), fallen dort weg; gleiche Tags in anderer Schreibweise sind einer.
+  Alle übrigen liegen hinter „Alle Tags (n)“ in einer Liste mit Suchfeld und Anzahl; dort wird
+  angeheftet.
+- „Gemüse“ heißt „Vegetarisch“ und zeigt auch vegane Rezepte. Mehrere Kategorien = alle davon;
+  Kategorie, Tags, Favoriten und Suche gelten zusammen.
+- Angeheftete Tags gelten nur auf dem jeweiligen Handy (kein Sync).
+- Die Rezeptauswahl im Wochenplan bekommt dieselbe Filterzeile und dieselbe Suche wie die Rezeptliste
+  statt ihrer Zeile mit allen Tags.
+- Rezepte ohne Kategorie: Hinweis „n Rezepte ohne Kategorie – einordnen“ unter der gefilterten Liste,
+  öffnet die vorhandene KI-Einordnung; im Formular wird die Kategorie aus vier Chips gewählt statt frei
+  getippt.
+- „Gekocht“ liest geplante Tage aus dem Wochenplan selbst, nicht aus den `cooked = 0`-Einträgen des
+  Verlaufs; übersprungene Tage („Kein Kochen“) zählen nicht, heute Geplantes erst ab morgen, ein Tag je
+  Rezept einmal. Im Detail steht sonst „Noch nie gekocht“, in der Auswahl dann nichts.
+- Das Foto wird nicht zum Rezeptbild. Nach dem Speichern öffnet sich das neue Rezept, Bearbeiten ist
+  einen Tipp entfernt. Die KI ordnet das Rezept im selben Aufruf ein (Kategorie, Aufwand, Küche,
+  Mahlzeit, Saison).
+- Die Einordnung nach einem Import läuft künftig unabhängig vom Bildschirm weiter (behebt den Befund
+  oben, auch für den Import per Adresse).
+
 ## Ziele
 
 - Die Suche findet Rezepte über **Tag und Zutat**, nicht nur über den Namen.
@@ -224,6 +316,10 @@ reine Anzeige.
 - Timer überleben Screen- und App-Wechsel, laufen **mehrfach parallel** und melden sich.
 - Eine geänderte Portionszahl **bleibt je Rezept erhalten**.
 - Der URL-Import bricht **nicht mehr an unbekannten Seiten** ab und erklärt Fehler verständlich.
+- Rezept und Rezeptauswahl zeigen, **wann ein Gericht zuletzt dran war** und wie oft.
+- Ein Rezept aus Kochbuch oder Rezeptkarte kommt mit **bis zu drei Fotos** in die App.
+- Über der Rezeptliste stehen nur Suche, **Fleisch · Fisch · Vegetarisch · Vegan** und ein
+  Filter-Knopf; nie mehr als 15 Tags auf einmal, im Rezept höchstens 5.
 
 ## Backlog
 
@@ -381,8 +477,35 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       `weekplanDao` im `RecipeListViewModel`, `onCookClick` an `RecipeListScreen`/`HelgaNavGraph` und
       der String `recipes_today_cook` entfernt.
 
+- [ ] **A13** — „Zuletzt gekocht“ (Idee 22, Fragen 14–15): im Rezeptdetail „Zuletzt gekocht vor 3
+      Wochen · insgesamt 7×“ bzw. „Noch nie gekocht“, in der Rezeptauswahl des Wochenplans „Zuletzt
+      vor 3 Wochen“. Gezählt: vergangene, nicht übersprungene Plantage und Bestätigungen in der
+      Kochansicht, je Rezept und Tag einmal. Keine Migration · M · Impact mittel
+- [ ] **A14** — Rezept abfotografieren (Idee 23, Frage 16): bis zu 3 Fotos (Kamera oder Galerie), neuer
+      Server-Endpunkt `POST /api/ai/import-photo` (Vision-Modell, alle Fotos in einem Aufruf, Antwort im
+      Format von `import-url` samt Einordnung), Vorschau wie beim Import per Adresse, danach öffnet sich
+      das Rezept. Gemeinsamer Speicherweg für beide Importe; die Einordnung läuft unabhängig vom
+      Bildschirm · L · Impact hoch
+- [ ] **A15** — Filterzeile vereinfachen (Fragen 17, 19): Suche wie heute, darunter Fleisch · Fisch ·
+      Vegetarisch · Vegan (aus `proteinType`, Vegetarisch schließt vegan ein) und ein Filter-Knopf mit
+      Zähler; Favoriten, Sortierung und Tags im Filter-Blatt; aktive Blatt-Filter als Zeile mit ✕;
+      „Keine Rezepte für diese Auswahl“ mit „Filter zurücksetzen“. Gilt für die Rezeptliste **und** die
+      Rezeptauswahl im Wochenplan · M · Impact hoch
+- [ ] **A16** — Weniger Tags (Frage 18): Tags ohne Rücksicht auf Groß-/Kleinschreibung zusammenfassen;
+      im Filter-Blatt höchstens 15 (angeheftete zuerst, dann die häufigsten, ohne Kategorie-Doppel);
+      „Alle Tags (n)“ mit Suchfeld, Anzahl und Anheften (nur auf diesem Handy); Rezeptdetail höchstens
+      5 Tags, Rest hinter „+n“ · M · Impact hoch
+- [ ] **A17** — Rezepte ohne Kategorie: Hinweis „n Rezepte ohne Kategorie – einordnen“ bei aktivem
+      Kategorie-Filter (öffnet die vorhandene KI-Einordnung, die jetzt auch Rezepte ohne Kategorie
+      erfasst); im Formular Kategorie per vier Chips statt Freitext; Planer und Filter nutzen dieselbe
+      Zuordnung · S · Impact mittel
+
 Umsetzungsplan für A11 und A12 (zusammen mit wochenplan A20 und plattform A6):
 [A11-sterne-symbol-tageskarten.md](A11-sterne-symbol-tageskarten.md).
+
+Umsetzungsplan für A13 und A14 (zusammen mit einkaufsliste A9):
+[A13-zuletzt-gekocht-foto-import-rueckgaengig.md](A13-zuletzt-gekocht-foto-import-rueckgaengig.md).
+Umsetzungsplan für A15–A17: [A15-rezeptsuche-filter-vereinfachen.md](A15-rezeptsuche-filter-vereinfachen.md).
 
 ## Entscheidungen
 
@@ -396,3 +519,11 @@ Umsetzungsplan für A11 und A12 (zusammen mit wochenplan A20 und plattform A6):
 | 2026-12-06 | Ein zweiter Tipp auf den gesetzten Stern nimmt die Bewertung zurück; im Dialog „Wie war's?" setzt ein Tipp immer | Frage 12; im Dialog ohne Rückfrage: dort heißt ein Tipp „so war es" — wer die alte Zahl bestätigt, soll sie nicht löschen |
 | 2026-12-06 | Vorhandene Sterne bleiben unverändert; `recipe_feedback` bleibt in Room und Sync, wird aber nicht mehr beschrieben; keine Migration | Ohne Rückfrage: „die aktuellen Bewertungen sollen stehen bleiben"; Tabelle löschen hieße Room-Migration + Server-Änderung für null Nutzen |
 | 2026-12-06 | Nur die „Heute kochen"-Karte über der Rezeptliste fällt weg; Push-Erinnerung und Widget bleiben | Frage 13 |
+| 2026-12-11 | „Gekocht“ = vergangener, nicht übersprungener Wochenplantag mit dem Rezept oder Bestätigung in der Kochansicht; je Rezept und Tag einmal | Frage 14; die Planungseinträge im Verlauf (`cooked = 0`) bleiben nach Tauschen und „Rückgängig“ stehen und würden falsch zählen |
+| 2026-12-11 | „Zuletzt gekocht“ im Rezeptdetail und in der Rezeptauswahl, keine neue Sortierung | Frage 15 |
+| 2026-12-11 | Foto-Import mit bis zu 3 Fotos über einen eigenen Endpunkt; das Foto wird nicht Rezeptbild; nach dem Speichern öffnet sich das Rezept | Frage 16; ohne Rückfrage: eine Buchseite ist kein Gerichtsfoto, Lesefehler korrigiert man am schnellsten direkt im Rezept |
+| 2026-12-11 | Die Einordnung nach einem Import läuft in einem eigenen Coroutine-Bereich, nicht im ViewModel | Befund 2026-12-11: im `viewModelScope` bricht sie beim Schließen des Bildschirms ab |
+| 2026-12-11 | Über der Liste: Suche, vier Kategorien, Filter-Knopf; Favoriten, Sortierung und Tags im Filter-Blatt; dieselbe Zeile in der Rezeptauswahl | Frage 17; Rezeptauswahl ohne Rückfrage, damit Filtern überall gleich funktioniert |
+| 2026-12-11 | Tags: höchstens 15 im Filter-Blatt (angeheftete zuerst, dann die häufigsten), alle übrigen in einer durchsuchbaren Liste; Rezeptdetail höchstens 5; Groß-/Kleinschreibung egal; Anheften nur auf dem Handy | Frage 18 und der Zusatz zu Frage 17 („zu viele Tags machen so eine Übersicht unübersichtlich“) |
+| 2026-12-11 | Vegetarisch zeigt auch vegane Rezepte; mehrere Kategorien = ODER, die Gruppen untereinander UND | Ohne Rückfrage: vegan ist vegetarisch; die Frage nannte „mehrere antippen = alle davon“ |
+| 2026-12-11 | Suchumfang bleibt (Name, Beschreibung, Zutaten, Tags); Idee 25 wird nicht umgesetzt | Frage 19 |

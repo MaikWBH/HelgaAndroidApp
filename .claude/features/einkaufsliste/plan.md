@@ -1,6 +1,6 @@
 # Feature: Einkaufsliste
 
-> **Status:** Interview erledigt · **Aufgaben:** 0 offen (7 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-12-09 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · **Aufgaben:** 1 offen (7 erledigt, A6 in [maerkte](../maerkte/plan.md) A2 aufgegangen) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
 
 Erster Bottom-Nav-Tab und Endpunkt des Kernablaufs Rezept → Wochenplan → Einkauf.
 
@@ -217,6 +217,13 @@ Freitext. Umsetzungsplan:
       „Rückgängig“ löscht sie wieder (`softDeleteItemsById`, überspringt inzwischen gelöschte).
       Die Meldung mit „Rückgängig“ bleibt länger stehen (lang statt kurz). Test:
       `ShoppingRepositoryQuickCaptureTest`. Auf dem Gerät noch nicht geprüft.
+- [ ] **A9** — Rückgängig beim Löschen (Idee 12 aus der Ideenliste vom 2026-12-09): Nach dem Löschen
+      eines Artikels und nach „Erledigte löschen“ zeigt die Hinweisleiste „„Milch“ gelöscht“ bzw. „3
+      Artikel gelöscht“ mit „Rückgängig“; ein Tipp holt genau diese Artikel zurück, mit Haken wie
+      vorher, auch auf der Uhr und den anderen Handys. Bisher gibt es „Rückgängig“ nur nach der
+      Spracheingabe (A8); Teilen zeigt stattdessen eine Vorschau. `ShoppingRepository.deleteCheckedItems`
+      liefert dafür künftig die gelöschten IDs · S · Impact mittel. Umsetzungsplan:
+      [../rezepte/A13-zuletzt-gekocht-foto-import-rueckgaengig.md](../rezepte/A13-zuletzt-gekocht-foto-import-rueckgaengig.md), Task 6.
 
 ## Entscheidungen
 
@@ -230,3 +237,4 @@ Freitext. Umsetzungsplan:
 | 2026-08-22 | A5 umgesetzt: neue `searchItemNames`/`searchIngredientNames`-Queries in `ShoppingDao`/`RecipeDao`, `suggestItems()` kombiniert lokale Treffer mit einem auf 1,5 s begrenzten Server-Aufruf (`withTimeoutOrNull`) | Globaler OkHttp-Timeout (15 s, `NetworkModule.kt`) bewusst nicht angetastet, da er Sync/KI/Bild-Upload mitbeträfe; lokale lösung deckt den Offline-Fall vollständig ab |
 | 2026-12-09 | Gesprochene Artikel landen direkt in der Liste, mit „Rückgängig“ | Frage 20 in plattform: Gesprochenes ist kurz und gezielt, eine Vorschau wäre ein Tipp zu viel |
 | 2026-12-09 | Ein gemeinsamer Freitext-Zerleger für Sprache, Teilen und Widget | Gleiche Regeln überall (Trennung an Komma, Zeilen, „und“; Zahlwörter → Menge), nur einmal zu testen |
+| 2026-12-11 | Rückgängig nach „Artikel löschen“ und „Erledigte löschen“; zurück kommen nur Artikel, die noch als gelöscht da sind | Idee 12 (gewählt am 2026-12-11); gleiches Muster wie „Rückgängig“ nach der Spracheingabe (A8); ein anderes Gerät kann den Artikel inzwischen wiederhergestellt haben |

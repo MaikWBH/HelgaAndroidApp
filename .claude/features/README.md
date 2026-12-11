@@ -3,14 +3,16 @@
 Routing-Einstieg für die Feature-für-Feature-Verbesserung. Diese Datei ist die **einzige
 Stelle mit Gesamtstatus**; der inhaltliche Stand liegt jeweils im `plan.md` des Bereichs.
 
-**Stand:** 2026-12-10 · **Basis:** DB v38, 153 Kotlin-Dateien (app-Modul; dazu `:wear` mit 8 und
+**Stand:** 2026-12-11 · **Basis:** DB v38, 153 Kotlin-Dateien (app-Modul; dazu `:wear` mit 8 und
 `:wear-protocol` mit 1 Kotlin-Datei), 25 Room-Entities — alle elf Bereiche interviewt
 
 ➡️ **Womit anfangen?** [ROADMAP.md](ROADMAP.md) — alle Punkte sind umgesetzt; der Nachtrag vom
 2026-12-09 (schneller Build, schlanker Sync, schnell erfassen: 10 Punkte) wartet noch auf die
 Abnahme auf dem Gerät (Testliste 6.10 in [doku/installation-handy-und-uhr.md](../../doku/installation-handy-und-uhr.md)).
 Neu offen seit dem Abschluss-Review vom 2026-12-10: [sync](sync/plan.md) A10 (Bon-Positionen beim
-Übernehmen eines Bons vom Server).
+Übernehmen eines Bons vom Server). Neu geplant am 2026-12-11 (Nachtrag in der Roadmap):
+[rezepte](rezepte/plan.md) A13–A17 und [einkaufsliste](einkaufsliste/plan.md) A9 — „Zuletzt gekocht“,
+Rezept abfotografieren, Rückgängig beim Löschen, Rezepte einfacher filtern.
 
 ---
 
@@ -40,8 +42,8 @@ Ein Bereich, der zu groß wird, darf aufgeteilt werden — dann neuen Ordner nac
 
 | # | Bereich | Plan | Interview | Aufgaben | Priorität |
 |---|---------|------|-----------|----------|-----------|
-| 1 | Einkaufsliste | [einkaufsliste](einkaufsliste/plan.md) | erledigt | 0 offen (7 erledigt) | ⭐⭐⭐ |
-| 2 | Rezepte | [rezepte](rezepte/plan.md) | erledigt | 0 offen (12 erledigt) | ⭐⭐⭐ |
+| 1 | Einkaufsliste | [einkaufsliste](einkaufsliste/plan.md) | erledigt | 1 offen (7 erledigt) | ⭐⭐⭐ |
+| 2 | Rezepte | [rezepte](rezepte/plan.md) | erledigt | 5 offen (12 erledigt) | ⭐⭐⭐ |
 | 3 | Wochenplan | [wochenplan](wochenplan/plan.md) | erledigt | 0 offen (18 erledigt) | ⭐⭐⭐ |
 | 4 | Bons & Kosten | [bons-kosten](bons-kosten/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
 | 5 | KI | [ki](ki/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |

@@ -169,6 +169,27 @@ empirisch gegen den alten Code verifiziert (schlagen dort nachweislich fehl).
 
 ---
 
+## 🔎 Nachtrag 2026-12-11 — Zuletzt gekocht, Rezept abfotografieren, Rezepte filtern
+
+Aus den Ideenlisten gewählt: Vorschläge 22, 23 und 12, dazu der Wunsch „weniger Tags, Fleisch, Fisch,
+Vegetarisch und Vegan immer oben“. Fragen 14–19 in [rezepte](rezepte/plan.md), zwei
+Schritt-für-Schritt-Pläne:
+[rezepte/A13-zuletzt-gekocht-foto-import-rueckgaengig.md](rezepte/A13-zuletzt-gekocht-foto-import-rueckgaengig.md)
+und [rezepte/A15-rezeptsuche-filter-vereinfachen.md](rezepte/A15-rezeptsuche-filter-vereinfachen.md).
+Die Pläne hängen nicht voneinander ab, ändern aber teils dieselben Dateien (Rezeptliste, Rezeptdetail,
+Rezeptauswahl im Wochenplan): nacheinander umsetzen, nicht gleichzeitig.
+
+| # | Punkt | Inhalt | Plan |
+|---|-------|--------|------|
+| 1 | **rezepte A13** | „Zuletzt gekocht vor 3 Wochen · insgesamt 7×“ im Rezeptdetail, „Zuletzt vor 3 Wochen“ in der Rezeptauswahl | A13, Task 1–2 |
+| 2 | **rezepte A14** | Rezept abfotografieren: bis zu 3 Fotos, Vorschau, Speichern; Einordnung bricht nach einem Import nicht mehr ab | A13, Task 3–5 |
+| 3 | **einkaufsliste A9** | „Rückgängig“ nach dem Löschen eines Artikels und nach „Erledigte löschen“ | A13, Task 6 |
+| 4 | **rezepte A15** | Über der Liste nur Suche, Fleisch · Fisch · Vegetarisch · Vegan und ein Filter-Knopf; dasselbe in der Rezeptauswahl | A15, Task 1–4 |
+| 5 | **rezepte A16** | Weniger Tags: höchstens 15 im Filter, „Alle Tags (n)“ mit Suche und Anheften, Rezeptdetail höchstens 5 | A15, Task 2–5 |
+| 6 | **rezepte A17** | Hinweis „n Rezepte ohne Kategorie – einordnen“, Kategorie im Formular per Chips | A15, Task 3 und 5 |
+
+---
+
 ## 🚀 Nachtrag 2026-12-09 — Schneller Build, schlanker Sync, schnell erfassen
 
 Aus der Ideenliste gewählt: Vorschläge 15–18 und 9. Fragen in [plattform](plattform/plan.md)
