@@ -58,6 +58,8 @@ Neue Tabellen im Schema erfordern:
 | `POST /api/ai/generate` | SSE-Stream: Rezept aus Prompt generieren |
 | `POST /api/ai/remix` | SSE-Stream: Rezept abwandeln |
 | `POST /api/ai/classify` | JSON: 5 Felder (protein_type, effort, cuisine, meal_slot, season_fit) |
+| `POST /api/ai/import-url` | JSON: Rezept von einer Adresse lesen (schema.org) |
+| `POST /api/ai/import-photo` | JSON: Rezept aus 1–3 Fotos (base64) per Vision-Modell lesen, inkl. Einordnung; 422 ohne Rezept, 502 wenn die KI nicht antwortet |
 | `POST /api/ai/parse-receipt` | JSON: Kassenbon-Foto (base64) per Vision-Modell auslesen → store_name, purchase_date, total_amount, items[] |
 
 **Hinweis Vision:** `parse-receipt` nutzt ein **eigenes, stärkeres** Modell als die

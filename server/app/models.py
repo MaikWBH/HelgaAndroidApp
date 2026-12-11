@@ -312,6 +312,16 @@ class AiUrlImportRequest(BaseModel):
     url: str
 
 
+class AiPhotoImage(BaseModel):
+    image_base64: str
+    mime_type: str = "image/jpeg"
+
+
+class AiPhotoImportRequest(BaseModel):
+    # 1–3 Fotos eines Rezepts, in Lesereihenfolge.
+    images: List[AiPhotoImage] = Field(min_length=1, max_length=3)
+
+
 class ImportedIngredient(BaseModel):
     food: str = ""
     quantity: float = 0.0

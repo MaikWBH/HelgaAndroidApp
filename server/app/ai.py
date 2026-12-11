@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from .ingredient_parser import is_header_line, parse_ingredient_line
 from .models import (
     AiGenerateRequest, AiRemixRequest, AiClassifyRequest, AiNutritionRequest,
-    AiUrlImportRequest,
+    AiUrlImportRequest, AiPhotoImportRequest,
     AiImportResponse, ImportedIngredient, ImportedInstruction,
 )
 
@@ -396,26 +396,40 @@ async def _call_once(system: str, user: str) -> str:
 # ── Vision (Bild-Eingabe, einmaliger Aufruf) ─────────────────────────────────
 
 async def _vision_once(system: str, user_text: str, image_b64: str, mime_type: str) -> str:
+    return await _vision(system, user_text, [(image_b64, mime_type)])
+
+
+async def _vision(system: str, user_text: str, images: list[tuple[str, str]]) -> str:
+    """Ein Vision-Aufruf mit einem oder mehreren Bildern `(base64, mime)` in einer Nachricht."""
     if AI_PROVIDER == "anthropic":
-        return await _vision_anthropic(system, user_text, image_b64, mime_type)
-    return await _vision_openai(system, user_text, image_b64, mime_type)
+        return await _vision_anthropic(system, user_text, images)
+    return await _vision_openai(system, user_text, images)
 
 
-async def _vision_openai(system: str, user_text: str, image_b64: str, mime_type: str) -> str:
+def _openai_user_content(user_text: str, images: list[tuple[str, str]]) -> list[dict]:
+    # "high" erzwingt die hochauflösende Bildanalyse – wichtig, damit kleiner Druck
+    # (Bon-Artikel, Rezepttext) nicht verschluckt wird.
+    return [{"type": "text", "text": user_text}] + [
+        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}", "detail": "high"}}
+        for b64, mime in images
+    ]
+
+
+def _anthropic_user_content(user_text: str, images: list[tuple[str, str]]) -> list[dict]:
+    return [
+        {"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64}}
+        for b64, mime in images
+    ] + [{"type": "text", "text": user_text}]
+
+
+async def _vision_openai(system: str, user_text: str, images: list[tuple[str, str]]) -> str:
     base = AI_API_BASE or "https://api.openai.com/v1"
     headers = {"Authorization": f"Bearer {AI_API_KEY}", "Content-Type": "application/json"}
     payload = {
         "model": _vision_model(),
         "messages": [
             {"role": "system", "content": system},
-            {"role": "user", "content": [
-                {"type": "text", "text": user_text},
-                {"type": "image_url",
-                 # "high" erzwingt die hochauflösende Bildanalyse – wichtig, damit
-                 # kleiner Bon-Druck (Artikelnamen/Preise) nicht verschluckt wird.
-                 "image_url": {"url": f"data:{mime_type};base64,{image_b64}",
-                               "detail": "high"}},
-            ]},
+            {"role": "user", "content": _openai_user_content(user_text, images)},
         ],
         "temperature": 0,
     }
@@ -426,7 +440,7 @@ async def _vision_openai(system: str, user_text: str, image_b64: str, mime_type:
         return obj["choices"][0]["message"].get("content") or ""
 
 
-async def _vision_anthropic(system: str, user_text: str, image_b64: str, mime_type: str) -> str:
+async def _vision_anthropic(system: str, user_text: str, images: list[tuple[str, str]]) -> str:
     headers = {
         "x-api-key": AI_API_KEY,
         "anthropic-version": "2023-06-01",
@@ -437,19 +451,113 @@ async def _vision_anthropic(system: str, user_text: str, image_b64: str, mime_ty
         "system": system,
         "max_tokens": 8192,
         "temperature": 0,
-        "messages": [
-            {"role": "user", "content": [
-                {"type": "image", "source": {
-                    "type": "base64", "media_type": mime_type, "data": image_b64}},
-                {"type": "text", "text": user_text},
-            ]},
-        ],
+        "messages": [{"role": "user", "content": _anthropic_user_content(user_text, images)}],
     }
     async with httpx.AsyncClient(timeout=120) as client:
         resp = await client.post(f"{ANTHROPIC_BASE}/messages", headers=headers, json=payload)
         resp.raise_for_status()
         obj = resp.json()
         return "".join(p.get("text", "") for p in obj.get("content", []) if p.get("type") == "text")
+
+
+# ── Rezept aus Fotos (rezepte A14) ───────────────────────────────────────────
+
+RECIPE_PHOTO_SYSTEM = (
+    "Du liest Rezepte von Fotos: Kochbuchseiten, Zeitschriften, handgeschriebene Karten oder "
+    "Bildschirmfotos. Die ein bis drei Fotos gehören zu EINEM Rezept, in der Reihenfolge, in der "
+    "sie übergeben werden. Antworte NUR mit einem validen JSON-Objekt — kein Markdown, keine "
+    "Erklärungen."
+)
+
+
+def _recipe_photo_user() -> str:
+    def _line(key):
+        return f"- {key}: einer von [{', '.join(CLASSIFY_VALUES[key])}]"
+
+    allowed = "\n".join(_line(k) for k in
+                        ("protein_type", "effort", "cuisine", "meal_slot", "season_fit"))
+    return (
+        "Lies das Rezept von den Fotos und antworte mit einem JSON-Objekt mit diesen Feldern:\n"
+        "- name: Titel des Rezepts\n"
+        "- description: kurze Beschreibung, falls abgedruckt, sonst \"\"\n"
+        "- recipe_yield: Portionen wie angegeben, z. B. \"4 Portionen\"\n"
+        "- prep_time_minutes, cook_time_minutes, total_time_minutes: Zahlen, falls angegeben, sonst 0\n"
+        "- ingredients: Liste, eine Zeile je Zutat wie gedruckt, mit Menge und Einheit; "
+        "Zwischenüberschriften als eigene Zeile mit \":\" am Ende\n"
+        "- instructions: Liste, ein Schritt je Eintrag\n"
+        "- tags: bis zu 5 kurze Stichwörter\n"
+        f"Außerdem diese Einordnung (nur erlaubte Werte, sonst \"\"):\n{allowed}\n\n"
+        "Erfinde nichts, was nicht auf den Fotos steht — ausgenommen Einordnung und Tags. "
+        "Ist auf den Fotos kein Rezept zu sehen, antworte mit {}."
+    )
+
+
+RECIPE_PHOTO_USER = _recipe_photo_user()
+
+
+def parse_recipe_photo_json(raw: str) -> AiImportResponse | None:
+    text = (raw or "").strip()
+    if text.startswith("```"):
+        parts = text.split("```")
+        text = parts[1].lstrip("json").strip() if len(parts) > 1 else text
+    start, end = text.find("{"), text.rfind("}") + 1
+    if start == -1 or end == 0:
+        return None
+    try:
+        data = json.loads(text[start:end])
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+
+    ingredient_lines = [s for s in data.get("ingredients") or [] if isinstance(s, str)]
+    ingredients = [
+        ImportedIngredient(**parse_ingredient_line(s))
+        for s in ingredient_lines
+        if s.strip() and not is_header_line(s)
+    ]
+    steps = [
+        ImportedInstruction(text=s.strip())
+        for s in data.get("instructions") or []
+        if isinstance(s, str) and s.strip()
+    ]
+    name = str(data.get("name") or "").strip()
+    if not name and not ingredients and not steps:
+        return None
+
+    tags = [t.strip() for t in data.get("tags") or [] if isinstance(t, str) and t.strip()][:5]
+    classified = {
+        k: (data.get(k) if data.get(k) in CLASSIFY_VALUES[k] else "")
+        for k in CLASSIFY_VALUES
+    }
+    return AiImportResponse(
+        name=name or "Rezept vom Foto",
+        description=str(data.get("description") or "").strip(),
+        recipe_yield=str(data.get("recipe_yield") or "").strip(),
+        prep_time=_mins_to_iso(data.get("prep_time_minutes")),
+        cook_time=_mins_to_iso(data.get("cook_time_minutes")),
+        total_time=_mins_to_iso(data.get("total_time_minutes")),
+        cuisine=classified["cuisine"],
+        meal_slot=classified["meal_slot"] or "other",
+        effort=classified["effort"],
+        protein_type=classified["protein_type"],
+        season_fit=classified["season_fit"],
+        ingredients=ingredients,
+        instructions=steps,
+        tags=tags,
+    )
+
+
+async def import_photo(req: AiPhotoImportRequest) -> AiImportResponse:
+    images = [(img.image_base64, img.mime_type) for img in req.images]
+    try:
+        raw = await _vision(RECIPE_PHOTO_SYSTEM, RECIPE_PHOTO_USER, images)
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail="KI nicht erreichbar") from e
+    result = parse_recipe_photo_json(raw)
+    if result is None:
+        raise HTTPException(status_code=422, detail="Auf den Fotos wurde kein Rezept erkannt")
+    return result
 
 
 # ── Receipt Parsing (KI-Vision) ──────────────────────────────────────────────

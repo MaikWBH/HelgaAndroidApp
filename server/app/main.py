@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from .db import init_db, get_db, now_ms
 from .models import (
     AiClassifyRequest, AiGenerateRequest, AiNutritionRequest, AiRemixRequest,
-    AiUrlImportRequest,
+    AiUrlImportRequest, AiPhotoImportRequest, AiImportResponse,
     OffLookupBarcodeRequest, OffSearchRequest,
     ReceiptParseRequest,
     ReceiptParseResponse, ReceiptReconcileRequest,
@@ -124,6 +124,11 @@ async def ai_nutrition(req: AiNutritionRequest):
 @app.post("/api/ai/import-url", dependencies=[Depends(require_auth)])
 async def ai_import_url(req: AiUrlImportRequest):
     return await ai_module.import_url(req)
+
+
+@app.post("/api/ai/import-photo", response_model=AiImportResponse, dependencies=[Depends(require_auth)])
+async def ai_import_photo(req: AiPhotoImportRequest):
+    return await ai_module.import_photo(req)
 
 
 @app.post("/api/receipts/reconcile", dependencies=[Depends(require_auth)])
