@@ -11,6 +11,7 @@ import com.helga.android.data.repository.ImportedRecipeSaver
 import com.helga.android.data.repository.RecipeClassifier
 import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.repository.toNewRecipe
+import com.helga.android.data.repository.keepingLateClassification
 import com.helga.android.data.repository.withClassification
 import com.helga.android.data.sync.SyncScheduler
 import com.helga.android.ui.recipes.UrlImportViewModel
@@ -115,5 +116,22 @@ class ImportedRecipeSaverTest {
         UrlImportViewModel(apiFactory, sharedSaver).save(ImportedRecipeDto(name = "A")) { closed = true }
         coVerify { sharedSaver.save(ImportedRecipeDto(name = "A")) }
         assertTrue(closed)
+    }
+
+    @Test fun `batch classification replaces an unknown category value`() {
+        val merged = RecipeEntity(id = "r1", proteinType = "süß", cuisine = "deutsch")
+            .withClassification(AiClassifyResponse(proteinType = "fleisch", cuisine = "italienisch"))
+        assertEquals(listOf("fleisch", "deutsch"), listOf(merged.proteinType, merged.cuisine))
+    }
+
+    @Test fun `saving an edit keeps classification that arrived while the form was open`() {
+        val loaded = RecipeEntity(id = "r1", name = "Suppe", mealSlot = "other")
+        val current = loaded.copy(proteinType = "vegan", effort = "schnell", mealSlot = "dinner")
+        val form = loaded.copy(name = "Neue Suppe", effort = "aufwendig")
+        val saved = form.keepingLateClassification(loaded, current)
+        assertEquals(
+            listOf("Neue Suppe", "vegan", "aufwendig", "dinner"),
+            listOf(saved.name, saved.proteinType, saved.effort, saved.mealSlot),
+        )
     }
 }

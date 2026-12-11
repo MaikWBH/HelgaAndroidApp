@@ -1,6 +1,7 @@
 package com.helga.android.data.repository
 
 import com.helga.android.data.local.entity.RecipeEntity
+import com.helga.android.data.model.recipeCategoryOf
 import com.helga.android.data.remote.SyncApiFactory
 import com.helga.android.data.remote.dto.AiClassifyRequest
 import com.helga.android.data.remote.dto.AiClassifyResponse
@@ -21,10 +22,22 @@ fun RecipeEntity.withClassification(result: AiClassifyResponse): RecipeEntity = 
     mealSlot = if (mealSlot.isBlank() || mealSlot == "other") {
         result.mealSlot.takeUnless { it.isBlank() || it == "other" } ?: mealSlot
     } else mealSlot,
-    proteinType = proteinType.ifBlank { result.proteinType },
+    proteinType = if (recipeCategoryOf(proteinType) == null) result.proteinType.ifBlank { proteinType } else proteinType,
     effort = effort.ifBlank { result.effort },
     cuisine = cuisine.ifBlank { result.cuisine },
     seasonFit = seasonFit.ifBlank { result.seasonFit },
+)
+
+/**
+ * Speichern aus dem Formular: Hat die Einordnung das Rezept geändert, während das Formular offen war,
+ * und das Formular das Feld nicht angefasst (gleich dem geladenen Wert), bleibt der neuere Wert.
+ */
+fun RecipeEntity.keepingLateClassification(loaded: RecipeEntity, current: RecipeEntity): RecipeEntity = copy(
+    mealSlot = if (mealSlot == loaded.mealSlot) current.mealSlot else mealSlot,
+    proteinType = if (proteinType == loaded.proteinType.trim()) current.proteinType else proteinType,
+    effort = if (effort == loaded.effort.trim()) current.effort else effort,
+    cuisine = if (cuisine == loaded.cuisine.trim()) current.cuisine else cuisine,
+    seasonFit = if (seasonFit == loaded.seasonFit.trim()) current.seasonFit else seasonFit,
 )
 
 /**

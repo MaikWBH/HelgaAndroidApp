@@ -12,6 +12,7 @@ import com.helga.android.data.local.entity.TagEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.helga.android.data.repository.RecipeRepository
+import com.helga.android.data.repository.keepingLateClassification
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,10 +82,14 @@ class RecipeFormViewModel @Inject constructor(
         if (recipeId != null) loadRecipe(recipeId)
     }
 
+    /** Stand beim Öffnen des Formulars — Grundlage, um spätere KI-Einordnung beim Speichern zu erhalten. */
+    private var loadedRecipe: RecipeEntity? = null
+
     private fun loadRecipe(id: String) {
         _state.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             val recipe = repository.findById(id) ?: return@launch
+            loadedRecipe = recipe
             val ingredients = repository.observeIngredients(id).first()
             val instructions = repository.observeInstructions(id).first()
             val tags = repository.observeTags(id).first()
@@ -208,7 +213,7 @@ class RecipeFormViewModel @Inject constructor(
         _state.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val recipeId = s.id
-            val recipe = RecipeEntity(
+            var recipe = RecipeEntity(
                 id = recipeId,
                 slug = recipeId,
                 name = s.name.trim(),
@@ -229,6 +234,9 @@ class RecipeFormViewModel @Inject constructor(
                 isFavorite = s.isFavorite,
                 createdAt = if (s.createdAt > 0L) s.createdAt else System.currentTimeMillis(),
             )
+            val loaded = loadedRecipe
+            val current = if (loaded != null) repository.findById(recipeId) else null
+            if (loaded != null && current != null) recipe = recipe.keepingLateClassification(loaded, current)
             val ingredients = s.ingredients.mapIndexed { idx, item ->
                 IngredientEntity(
                     id = item.id,
