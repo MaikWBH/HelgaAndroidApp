@@ -23,10 +23,7 @@ class RecipeRepository @Inject constructor(
     fun observeIngredients(recipeId: String): Flow<List<IngredientEntity>> = recipeDao.observeIngredients(recipeId)
     fun observeInstructions(recipeId: String): Flow<List<InstructionEntity>> = recipeDao.observeInstructions(recipeId)
     fun observeTags(recipeId: String): Flow<List<TagEntity>> = recipeDao.observeTags(recipeId)
-    fun observeAllTagNames(): Flow<List<String>> = recipeDao.observeAllTagNames()
     fun observeTagRows(): Flow<List<TagRow>> = recipeDao.observeTagRows()
-    fun observeRecipeIdsByTag(tag: String): Flow<List<String>> = recipeDao.observeRecipeIdsByTag(tag)
-    fun observeRecipeIdsByTags(tags: List<String>): Flow<List<String>> = recipeDao.observeRecipeIdsByTags(tags)
     fun observeRecipeIdsByTagOrIngredientSearch(query: String): Flow<List<String>> =
         recipeDao.observeRecipeIdsByTagOrIngredientSearch(query)
 

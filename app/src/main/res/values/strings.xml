@@ -38,7 +38,6 @@
         <item quantity="one">%d Rezept ohne Kategorie – einordnen</item>
         <item quantity="other">%d Rezepte ohne Kategorie – einordnen</item>
     </plurals>
-    <string name="recipes_filter_all">Alle</string>
     <string name="recipes_filter_favorites">Favoriten</string>
     <string name="recipes_filter_tags">Tags</string>
     <string name="recipes_filter_no_tags">Keine Tags vorhanden</string>

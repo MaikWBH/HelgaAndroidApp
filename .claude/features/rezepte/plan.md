@@ -486,7 +486,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Format von `import-url` samt Einordnung), Vorschau wie beim Import per Adresse, danach öffnet sich
       das Rezept. Gemeinsamer Speicherweg für beide Importe; die Einordnung läuft unabhängig vom
       Bildschirm · L · Impact hoch
-- [ ] **A15** — (Rezeptliste umgesetzt 2026-12-11, Rezeptauswahl bzw. Rest folgt) Filterzeile vereinfachen (Fragen 17, 19): Suche wie heute, darunter Fleisch · Fisch ·
+- [x] **A15** — (umgesetzt 2026-12-11) Filterzeile vereinfachen (Fragen 17, 19): Suche wie heute, darunter Fleisch · Fisch ·
       Vegetarisch · Vegan (aus `proteinType`, Vegetarisch schließt vegan ein) und ein Filter-Knopf mit
       Zähler; Favoriten, Sortierung und Tags im Filter-Blatt; aktive Blatt-Filter als Zeile mit ✕;
       „Keine Rezepte für diese Auswahl“ mit „Filter zurücksetzen“. Gilt für die Rezeptliste **und** die

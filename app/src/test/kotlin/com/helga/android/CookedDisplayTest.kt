@@ -36,7 +36,6 @@ class CookedDisplayTest {
         every { observeInstructions("r1") } returns flowOf(emptyList())
         every { observeTags("r1") } returns flowOf(emptyList())
         every { observeAll() } returns flowOf(emptyList())
-        every { observeAllTagNames() } returns flowOf(emptyList())
     }
 
     @Before fun setUp() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
