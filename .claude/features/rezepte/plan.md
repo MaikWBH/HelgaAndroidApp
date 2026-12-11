@@ -129,7 +129,7 @@ zusammengeführt.
   stehen bleiben (offen aus dem A17-Review in [wochenplan](../wochenplan/plan.md)). Für „Zuletzt
   gekocht“ taugen sie deshalb nicht; verlässlich ist der Wochenplan selbst (`weekplan_days` +
   `weekplan_recipes`, beide mit `deleted`, Tage mit `isSkipped`).
-- **Die Einordnung nach dem Import geht vermutlich verloren.** `UrlImportViewModel.save()` startet
+- **Die Einordnung nach dem Import geht vermutlich verloren** (behoben 2026-12-11: `RecipeClassifier` läuft in eigenem Coroutine-Bereich). `UrlImportViewModel.save()` startet
   `classifyRecipeAsync()` im `viewModelScope` und schließt direkt danach den Bildschirm (`onSuccess` →
   `popBackStack`). Die Anfrage an `/api/ai/classify` wird damit in der Regel abgebrochen, bevor sie
   zurückkommt; das Rezept bleibt ohne Kategorie. Aus dem Code gelesen, nicht am Gerät gemessen.
