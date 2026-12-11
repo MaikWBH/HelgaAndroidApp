@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +55,8 @@ class AppPreferences @Inject constructor(
 
     /** Zuletzt im Einkaufslisten-Tab gewählte Liste — Handy und Uhr zeigen diese Liste. */
     val lastShoppingListId: Flow<String> = ds.data.map { it[KEY_LAST_SHOPPING_LIST_ID].orEmpty() }
+    /** Angeheftete Tags der Rezeptsuche als Tag-Schlüssel — gelten nur auf diesem Handy (rezepte A16). */
+    val pinnedRecipeTags: Flow<Set<String>> = ds.data.map { it[KEY_PINNED_RECIPE_TAGS].orEmpty() }
     val themeMode: Flow<String> = ds.data.map { it[KEY_THEME_MODE] ?: "system" }
     val accentColor: Flow<Int> = ds.data.map { it[KEY_ACCENT_COLOR] ?: 0 }
     val checkMode: Flow<String> = ds.data.map { it[KEY_CHECK_MODE] ?: "keep" }
@@ -152,6 +155,13 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    suspend fun setRecipeTagPinned(key: String, pinned: Boolean) {
+        ds.edit {
+            val updated = it[KEY_PINNED_RECIPE_TAGS].orEmpty().let { current -> if (pinned) current + key else current - key }
+            if (updated.isEmpty()) it.remove(KEY_PINNED_RECIPE_TAGS) else it[KEY_PINNED_RECIPE_TAGS] = updated
+        }
+    }
+
     suspend fun saveLastShoppingListId(listId: String) {
         ds.edit {
             if (listId.isBlank()) it.remove(KEY_LAST_SHOPPING_LIST_ID)
@@ -232,6 +242,7 @@ class AppPreferences @Inject constructor(
         val KEY_SHOPPING_DAY = intPreferencesKey("shopping_day")
         val KEY_DEFAULT_SHOPPING_LIST_ID = stringPreferencesKey("default_shopping_list_id")
         val KEY_LAST_SHOPPING_LIST_ID = stringPreferencesKey("last_shopping_list_id")
+        val KEY_PINNED_RECIPE_TAGS = stringSetPreferencesKey("pinned_recipe_tags")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_ACCENT_COLOR = intPreferencesKey("accent_color")
         val KEY_CHECK_MODE = stringPreferencesKey("check_mode")
