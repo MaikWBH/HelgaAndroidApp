@@ -524,6 +524,15 @@ data class ImageUploadResponse(
 data class UrlImportRequest(val url: String)
 
 @JsonClass(generateAdapter = true)
+data class PhotoImportImage(
+    @Json(name = "image_base64") val imageBase64: String,
+    @Json(name = "mime_type") val mimeType: String = "image/jpeg",
+)
+
+@JsonClass(generateAdapter = true)
+data class PhotoImportRequest(val images: List<PhotoImportImage>)
+
+@JsonClass(generateAdapter = true)
 data class AiGenerateRequest(
     val prompt: String,
     @Json(name = "custom_instructions") val customInstructions: String = "",

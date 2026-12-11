@@ -1,7 +1,7 @@
 package com.helga.android.data.repository
 
 import android.graphics.Bitmap
-import android.util.Base64
+import com.helga.android.data.util.AiImageEncoder
 import com.helga.android.data.local.ReceiptScanner
 import com.helga.android.data.local.ReceiptScanResult
 import com.helga.android.data.local.ScanSource
@@ -20,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.ByteArrayOutputStream
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -114,7 +113,8 @@ class ReceiptRepository @Inject constructor(
      * Gibt `null` zurück, wenn die KI nichts Verwertbares erkannt hat (→ Fallback).
      */
     private suspend fun parseReceiptWithAi(bitmap: Bitmap): ReceiptScanResult? {
-        val base64 = encodeJpegBase64(bitmap)
+        // Höhere Qualität: kleiner Bon-Druck darf durch JPEG-Artefakte nicht verschmieren.
+        val base64 = AiImageEncoder.encodeJpegBase64(bitmap, MAX_AI_IMAGE_DIM, AI_JPEG_QUALITY)
         val response = apiFactory.api().parseReceipt(
             ReceiptParseRequest(imageBase64 = base64, mimeType = "image/jpeg")
         )
@@ -175,26 +175,6 @@ class ReceiptRepository @Inject constructor(
             sumMismatch
 
         return ReceiptScanResult(receipt, items, lowConfidenceIds, needsReview, ScanSource.AI)
-    }
-
-    /** Skaliert das Bild herunter und kodiert es als Base64-JPEG für die KI-Anfrage. */
-    private fun encodeJpegBase64(bitmap: Bitmap): String {
-        val scaled = downscale(bitmap, MAX_AI_IMAGE_DIM)
-        val baos = ByteArrayOutputStream()
-        // Höhere Qualität: kleiner Bon-Druck darf durch JPEG-Artefakte nicht
-        // verschmieren – das Vision-Modell liest sonst Preise/Namen falsch.
-        scaled.compress(Bitmap.CompressFormat.JPEG, AI_JPEG_QUALITY, baos)
-        if (scaled !== bitmap) scaled.recycle()
-        return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-    }
-
-    private fun downscale(bitmap: Bitmap, maxDim: Int): Bitmap {
-        val largest = maxOf(bitmap.width, bitmap.height)
-        if (largest <= maxDim) return bitmap
-        val scale = maxDim.toFloat() / largest
-        return Bitmap.createScaledBitmap(
-            bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true
-        )
     }
 
     suspend fun saveReceipt(receipt: ReceiptEntity, items: List<ReceiptItemEntity> = emptyList()) {

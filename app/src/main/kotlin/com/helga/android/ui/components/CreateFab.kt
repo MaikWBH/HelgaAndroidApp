@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ fun CreateFab(
     onNewRecipe: () -> Unit,
     onAiGenerate: () -> Unit,
     onUrlImport: () -> Unit,
+    onPhotoImport: () -> Unit,
     onRemix: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -71,6 +73,11 @@ fun CreateFab(
                     icon = Icons.Filled.AutoFixHigh,
                     label = stringResource(R.string.fab_ai_generate),
                     onClick = { onAiGenerate(); expanded = false },
+                )
+                FabMenuItem(
+                    icon = Icons.Filled.PhotoCamera,
+                    label = stringResource(R.string.fab_photo_import),
+                    onClick = { onPhotoImport(); expanded = false },
                 )
                 FabMenuItem(
                     icon = Icons.Filled.Link,

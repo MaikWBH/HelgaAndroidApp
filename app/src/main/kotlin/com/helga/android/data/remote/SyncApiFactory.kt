@@ -1,5 +1,6 @@
 package com.helga.android.data.remote
 
+import java.util.concurrent.TimeUnit
 import com.helga.android.data.preferences.AppPreferences
 import com.squareup.moshi.Moshi
 import okhttp3.OkHttpClient
@@ -37,7 +38,8 @@ class SyncApiFactory @Inject constructor(
                     .header("X-Api-Key", conn.apiKey)
                     .header("Accept", "application/json")
                     .build()
-                chain.proceed(req)
+                val timeout = aiReadTimeoutSeconds(req.url.encodedPath)
+                (if (timeout != null) chain.withReadTimeout(timeout, TimeUnit.SECONDS) else chain).proceed(req)
             }
             .build()
         val api = Retrofit.Builder()

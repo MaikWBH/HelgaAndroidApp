@@ -1,6 +1,6 @@
 # Feature: Rezepte
 
-> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · Fragerunde 2026-12-11 erledigt (6/6) · **Aufgaben:** 4 offen (13 erledigt) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
+> **Status:** Interview erledigt · Sterne-Interview erledigt (5/5) · Fragerunde 2026-12-11 erledigt (6/6) · **Aufgaben:** 3 offen (14 erledigt) · **Stand:** 2026-12-11 · **Priorität:** ⭐⭐⭐
 
 Zweiter Bottom-Nav-Tab. Datenbasis für Wochenplan und Einkaufsliste.
 
@@ -481,7 +481,7 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
       Wochen · insgesamt 7×“ bzw. „Noch nie gekocht“, in der Rezeptauswahl des Wochenplans „Zuletzt
       vor 3 Wochen“. Gezählt: vergangene, nicht übersprungene Plantage und Bestätigungen in der
       Kochansicht, je Rezept und Tag einmal. Keine Migration · M · Impact mittel
-- [ ] **A14** — Rezept abfotografieren (Idee 23, Frage 16): bis zu 3 Fotos (Kamera oder Galerie), neuer
+- [x] **A14** — Rezept abfotografieren (umgesetzt 2026-12-11; Server muss aktualisiert werden) (Idee 23, Frage 16): bis zu 3 Fotos (Kamera oder Galerie), neuer
       Server-Endpunkt `POST /api/ai/import-photo` (Vision-Modell, alle Fotos in einem Aufruf, Antwort im
       Format von `import-url` samt Einordnung), Vorschau wie beim Import per Adresse, danach öffnet sich
       das Rezept. Gemeinsamer Speicherweg für beide Importe; die Einordnung läuft unabhängig vom

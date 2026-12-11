@@ -82,6 +82,7 @@ fun RecipeListScreen(
     onRecipeClick: (id: String) -> Unit,
     onCreateClick: () -> Unit,
     onImportClick: () -> Unit,
+    onPhotoImportClick: () -> Unit,
     onAiGenerateClick: () -> Unit,
     onSettingsClick: () -> Unit,
     bottomPadding: Dp = 0.dp,
@@ -173,6 +174,7 @@ fun RecipeListScreen(
                 onNewRecipe = onCreateClick,
                 onAiGenerate = onAiGenerateClick,
                 onUrlImport = onImportClick,
+                onPhotoImport = onPhotoImportClick,
                 // FAB über der Bottom-Navigation halten, sonst liegt er dahinter
                 modifier = Modifier.padding(bottom = bottomPadding),
             )

@@ -16,6 +16,7 @@ import com.helga.android.data.remote.dto.ReceiptReconcileResponse
 import com.helga.android.data.remote.dto.SuggestionsResponse
 import com.helga.android.data.remote.dto.SyncPullResponse
 import com.helga.android.data.remote.dto.SyncPushRequest
+import com.helga.android.data.remote.dto.PhotoImportRequest
 import com.helga.android.data.remote.dto.UrlImportRequest
 import okhttp3.MultipartBody
 import retrofit2.http.Body
@@ -42,6 +43,9 @@ interface SyncApi {
 
     @POST("api/ai/import-url")
     suspend fun importFromUrl(@Body req: UrlImportRequest): ImportedRecipeDto
+
+    @POST("api/ai/import-photo")
+    suspend fun importFromPhotos(@Body req: PhotoImportRequest): ImportedRecipeDto
 
     @POST("api/ai/classify")
     suspend fun classifyRecipe(@Body req: AiClassifyRequest): AiClassifyResponse

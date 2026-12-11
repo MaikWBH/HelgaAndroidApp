@@ -2,5 +2,6 @@
 <paths>
     <!-- Temporäre Kamera-Aufnahmen für Kassenzettel-Scan -->
     <cache-path name="receipt_captures" path="receipts/" />
+    <cache-path name="recipe_photos" path="recipe_photos/" />
     <files-path name="receipt_images" path="receipts/" />
 </paths>

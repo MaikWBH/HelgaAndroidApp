@@ -3,6 +3,7 @@ package com.helga.android.ui.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.helga.android.data.remote.SyncApiFactory
+import com.helga.android.data.remote.httpErrorDetail
 import com.helga.android.data.remote.dto.ImportedRecipeDto
 import com.helga.android.data.remote.dto.UrlImportRequest
 import com.helga.android.data.repository.ImportedRecipeSaver
@@ -12,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
@@ -55,7 +55,7 @@ class UrlImportViewModel @Inject constructor(
                 val result = api.importFromUrl(UrlImportRequest(url))
                 _state.update { it.copy(status = ImportStatus.Success(result)) }
             } catch (e: HttpException) {
-                val detail = e.response()?.errorBody()?.string()?.let(::extractErrorDetail)
+                val detail = httpErrorDetail(e)
                 _state.update {
                     it.copy(status = ImportStatus.Error(detail ?: "Import fehlgeschlagen (Fehler ${e.code()})"))
                 }
@@ -65,13 +65,6 @@ class UrlImportViewModel @Inject constructor(
                 _state.update { it.copy(status = ImportStatus.Error(e.message ?: "Unbekannter Fehler")) }
             }
         }
-    }
-
-    /** Extrahiert das `detail`-Feld aus einer FastAPI-Fehlerantwort, z. B. `{"detail": "..."}`. */
-    private fun extractErrorDetail(body: String): String? = try {
-        JSONObject(body).optString("detail").ifBlank { null }
-    } catch (_: Exception) {
-        null
     }
 
     fun save(recipe: ImportedRecipeDto, onSuccess: () -> Unit) {

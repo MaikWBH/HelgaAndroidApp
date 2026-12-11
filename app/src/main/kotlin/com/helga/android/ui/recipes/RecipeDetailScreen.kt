@@ -97,6 +97,7 @@ fun RecipeDetailScreen(
     onNewRecipe: () -> Unit,
     onAiGenerate: () -> Unit,
     onImport: () -> Unit,
+    onPhotoImport: () -> Unit,
     onRemix: (id: String) -> Unit,
     viewModel: RecipeDetailViewModel = hiltViewModel(),
 ) {
@@ -333,6 +334,7 @@ fun RecipeDetailScreen(
                     onNewRecipe = onNewRecipe,
                     onAiGenerate = onAiGenerate,
                     onUrlImport = onImport,
+                    onPhotoImport = onPhotoImport,
                     onRemix = { onRemix(it.id) },
                 )
             }
