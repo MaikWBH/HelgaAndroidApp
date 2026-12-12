@@ -16,8 +16,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.helga.android.data.model.PlanPeriods
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import java.time.LocalDate
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "helga_prefs")
 
@@ -31,20 +33,57 @@ data class HelgaConnection(
 @Singleton
 class AppPreferences @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val credentialCipher: CredentialCipher,
 ) {
     private val ds get() = context.dataStore
 
     val connection: Flow<HelgaConnection> = ds.data.map {
         HelgaConnection(
-            serverUrl = it[KEY_SERVER_URL].orEmpty(),
-            apiKey = it[KEY_API_KEY].orEmpty(),
+            serverUrl = readCredential(it[KEY_SERVER_URL]),
+            apiKey = readCredential(it[KEY_API_KEY]),
         )
+    }
+
+    /**
+     * Liest einen Zugangsdaten-Wert. Altbestände liegen im Klartext vor (die Verschlüsselung kam
+     * später dazu) und werden unverändert zurückgegeben, damit ein App-Update niemanden
+     * abmeldet; [migrateCredentials] schreibt sie später verschlüsselt zurück. Lässt sich ein
+     * verschlüsselter Wert nicht entschlüsseln, gilt er als nicht gesetzt — die App zeigt dann
+     * die Ersteinrichtung statt zu abstürzen.
+     */
+    private fun readCredential(stored: String?): String {
+        val value = stored.orEmpty()
+        if (value.isEmpty()) return ""
+        return if (CredentialCipher.isEncrypted(value)) credentialCipher.decrypt(value).orEmpty()
+        else value
+    }
+
+    /**
+     * Schreibt noch unverschlüsselt gespeicherte Zugangsdaten einmalig verschlüsselt zurück.
+     * Idempotent — bereits verschlüsselte Werte bleiben unangetastet.
+     */
+    suspend fun migrateCredentials() {
+        ds.edit { prefs ->
+            listOf(KEY_SERVER_URL, KEY_API_KEY).forEach { key ->
+                val value = prefs[key].orEmpty()
+                if (value.isNotEmpty() && !CredentialCipher.isEncrypted(value)) {
+                    prefs[key] = credentialCipher.encrypt(value)
+                }
+            }
+        }
     }
 
     val lastSyncTs: Flow<Long> = ds.data.map { it[KEY_LAST_SYNC_TS] ?: 0L }
     val weekplanDays: Flow<Int> = ds.data.map { prefs ->
         val raw = prefs[KEY_WEEKPLAN_DAYS] ?: 7
         if (raw in setOf(7, 10, 14)) raw else 7
+    }
+    /**
+     * Einmalige Zeitraum-Ausnahmen des Wochenplans (`Zeitraum-Start → abweichendes Ende`).
+     * Reine Ansichts-/Planungseinstellung, siehe [PlanPeriods].
+     */
+    val planPeriodOverrides: Flow<Map<LocalDate, LocalDate>> = ds.data.map {
+        PlanPeriods.decodeOverrides(it[KEY_PLAN_PERIOD_OVERRIDES].orEmpty())
     }
     val shoppingDay: Flow<Int> = ds.data.map { prefs ->
         val raw = prefs[KEY_SHOPPING_DAY] ?: 0
@@ -91,8 +130,8 @@ class AppPreferences @Inject constructor(
 
     suspend fun saveConnection(serverUrl: String, apiKey: String) {
         ds.edit {
-            it[KEY_SERVER_URL] = serverUrl
-            it[KEY_API_KEY] = apiKey
+            it[KEY_SERVER_URL] = credentialCipher.encrypt(serverUrl)
+            it[KEY_API_KEY] = credentialCipher.encrypt(apiKey)
         }
     }
 
@@ -119,6 +158,14 @@ class AppPreferences @Inject constructor(
     suspend fun saveWeekplanDays(days: Int) {
         val valid = if (days in setOf(7, 10, 14)) days else 7
         ds.edit { it[KEY_WEEKPLAN_DAYS] = valid }
+    }
+
+    suspend fun savePlanPeriodOverrides(overrides: Map<LocalDate, LocalDate>) {
+        val encoded = PlanPeriods.encodeOverrides(overrides)
+        ds.edit {
+            if (encoded.isBlank()) it.remove(KEY_PLAN_PERIOD_OVERRIDES)
+            else it[KEY_PLAN_PERIOD_OVERRIDES] = encoded
+        }
     }
 
     suspend fun saveShoppingDay(day: Int) {
@@ -195,6 +242,7 @@ class AppPreferences @Inject constructor(
         val KEY_LAST_SYNC_TS = longPreferencesKey("last_sync_ts")
         val KEY_SYNC_PROTOCOL = intPreferencesKey("sync_protocol_version")
         val KEY_WEEKPLAN_DAYS = intPreferencesKey("weekplan_days")
+        val KEY_PLAN_PERIOD_OVERRIDES = stringPreferencesKey("plan_period_overrides")
         val KEY_SHOPPING_DAY = intPreferencesKey("shopping_day")
         val KEY_DEFAULT_SHOPPING_LIST_ID = stringPreferencesKey("default_shopping_list_id")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
