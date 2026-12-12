@@ -13,6 +13,8 @@ import com.helga.android.data.model.WeekplanExportItem
 import com.helga.android.data.model.WeekplanNutrition
 import com.helga.android.data.model.WeekplanUndo
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,9 +32,13 @@ class WeekplanRepository @Inject constructor(
     fun observeDaysBetween(startDate: String, endDate: String): Flow<List<WeekplanDayEntity>> =
         weekplanDao.observeDaysBetween(startDate, endDate)
 
-    suspend fun getOrCreateDay(planDate: String): WeekplanDayEntity {
+    // Serialisiert getOrCreateDay(): Parallele Aufrufe für dasselbe Datum (z. B. ensureWeek bei jeder
+    // Änderung) sahen sonst beide „existiert nicht“ und legten zwei Tageskarten an.
+    private val dayCreationMutex = Mutex()
+
+    suspend fun getOrCreateDay(planDate: String): WeekplanDayEntity = dayCreationMutex.withLock {
         val existing = weekplanDao.findDayByDate(planDate)
-        if (existing != null) return existing
+        if (existing != null) return@withLock existing
         val day = WeekplanDayEntity(
             id = UUID.randomUUID().toString(),
             planDate = planDate,
@@ -40,7 +46,7 @@ class WeekplanRepository @Inject constructor(
             dirty = 1,
         )
         weekplanDao.upsertDay(day)
-        return day
+        day
     }
 
     suspend fun updateNote(dayId: String, note: String) {

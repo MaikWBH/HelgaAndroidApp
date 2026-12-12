@@ -6,6 +6,9 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -14,6 +17,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
@@ -114,15 +122,20 @@ fun HelgaNavGraph(
     val currentRoute = navBackStack?.destination?.route
     val showBottomNav = currentRoute in ROOT_ROUTES
 
-    // Einrichtung schon erledigt → weiter zur Einkaufsliste. Schlüssel ist die Route: In der
-    // ersten Komposition ist sie noch null, weil der NavHost im Scaffold erst beim Messen entsteht.
-    LaunchedEffect(currentRoute) {
-        if (currentRoute != ROUTE_ONBOARDING) return@LaunchedEffect
-        if (preferences.connection.first().isConfigured) {
-            navController.navigate(ROUTE_SHOPPING) {
-                popUpTo(ROUTE_ONBOARDING) { inclusive = true }
-            }
+    // Das Startziel wird aus den gespeicherten Zugangsdaten abgeleitet, statt nachträglich vom
+    // Onboarding wegzunavigieren – siehe [startRouteFor]. Einmal je Komposition gelesen, nach
+    // einer Activity-Neuerstellung also frisch und korrekt. Der Effekt hat bewusst keine
+    // Abhängigkeit zum Navigationszustand und navigiert nicht: genau das war der alte Fehler.
+    var startRoute by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        startRoute = startRouteFor(preferences.connection.first().isConfigured, importUrl = null)
+    }
+    val route = startRoute
+    if (route == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
         }
+        return
     }
 
     // Start-Wunsch ausführen (plattform A10). Vor der Einrichtung wartet er. Text, Eintippen und
@@ -172,7 +185,7 @@ fun HelgaNavGraph(
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = ROUTE_ONBOARDING,
+            startDestination = route,
         ) {
                 composable(ROUTE_ONBOARDING) {
                     OnboardingScreen(
