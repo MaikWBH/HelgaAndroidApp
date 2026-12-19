@@ -94,14 +94,11 @@ class ReceiptScanner @Inject constructor(
             dirty = 1,
         )
 
-        // Items aus rekonstruierten Zeilen; Fallback auf Adjacent-Line-Pairing im Roh-Text.
-        val reconstructedItems = parseReceiptItems(rows)
-        val items = if (reconstructedItems.isNotEmpty()) {
-            reconstructedItems
-        } else {
-            val rawLines = fullText.split("\n").map { it.trim() }.filter { it.isNotBlank() }
-            parseReceiptItemsAdjacentLines(rawLines)
-        }.map { it.copy(receiptId = receiptId) }
+        // Positionen aus den rekonstruierten Zeilen; ergibt das nichts, aus dem rohen Text.
+        val parsed = ReceiptTextParser.parseItems(rows).ifEmpty {
+            ReceiptTextParser.parseItems(fullText.split("\n"))
+        }
+        val items = parsed.mapIndexed { position, line -> makeItem(position, line).copy(receiptId = receiptId) }
 
         return@withContext ReceiptScanResult(receipt = receipt, items = items)
     }
@@ -173,55 +170,6 @@ class ReceiptScanner @Inject constructor(
     }
 
     /**
-     * Parses OCR text to extract items (name, price).
-     * Returns list of ReceiptItemEntity with parsed data.
-     */
-    private fun parseReceiptItems(lines: List<String>): List<ReceiptItemEntity> {
-        val items = mutableListOf<ReceiptItemEntity>()
-        var position = 0
-
-        for (line in lines) {
-            // Skip headers, footers, metadata
-            if (isMetadataLine(line)) continue
-
-            val parsed = parseItemLine(line)
-            if (parsed != null) {
-                val (name, price) = parsed
-                items.add(makeItem(position++, line, name, price))
-            }
-        }
-
-        return items
-    }
-
-    /**
-     * Parses a single receipt line to extract item name and price.
-     * Erlaubt am Zeilenende eine optionale Steuerklassen-Markierung (z. B. "3,49 A")
-     * oder ein Währungskürzel ("3,49 EUR").
-     */
-    private fun parseItemLine(line: String): Pair<String, Double>? {
-        val match = ITEM_PRICE_REGEX.find(line) ?: return null
-
-        val price = match.groupValues[1].replace(",", ".").toDoubleOrNull() ?: return null
-        // Unplausible Beträge (z. B. Mengen wie "3,5%") aussortieren wäre möglich;
-        // hier reicht: der Name vor dem Preis darf nicht leer sein.
-        val name = line.substring(0, match.range.first).trim()
-        if (name.isEmpty()) return null
-
-        return name to price
-    }
-
-    /**
-     * Identifies metadata lines (store info, date, payment method, totals, etc.).
-     * Nutzt Wortgrenzen, damit Produktnamen wie "Rhabarber" (enthält "bar") oder
-     * "Becher" (enthält "ec") nicht fälschlich verworfen werden.
-     */
-    private fun isMetadataLine(line: String): Boolean {
-        val lower = line.lowercase()
-        return METADATA_REGEXES.any { it.containsMatchIn(lower) }
-    }
-
-    /**
      * Extracts store name and grand total from receipt text.
      * Der Gesamtbetrag wird aus echten Summen-Zeilen (summe/total) gewählt und
      * gegen Zwischensummen sowie MwSt-Zeilen abgegrenzt; bei mehreren Kandidaten
@@ -248,7 +196,7 @@ class ReceiptScanner @Inject constructor(
         for (line in candidateLines) {
             val lower = line.lowercase()
 
-            if (storeName.isEmpty() && !isMetadataLine(line) &&
+            if (storeName.isEmpty() && !ReceiptTextParser.isMetadataLine(line) &&
                 line.length in 3..50 && line.any { it.isLetter() } &&
                 line.count { it.isDigit() } <= line.length / 2
             ) {
@@ -272,59 +220,16 @@ class ReceiptScanner @Inject constructor(
         return storeName to total
     }
 
-    /**
-     * Fallback-Parser: paart benachbarte Zeilen, wenn Name (Zeile N) und Preis
-     * (Zeile N+1) getrennt vorliegen – typisch wenn die Bounding-Box-Rekonstruktion
-     * die Spalten nicht zusammenführen konnte.
-     */
-    private fun parseReceiptItemsAdjacentLines(rawLines: List<String>): List<ReceiptItemEntity> {
-        val items = mutableListOf<ReceiptItemEntity>()
-        var position = 0
-        var i = 0
-        while (i < rawLines.size) {
-            val line = rawLines[i]
-            if (isMetadataLine(line)) { i++; continue }
-
-            // Versuche, diese Zeile direkt zu parsen (Name + Preis zusammen).
-            val direct = parseItemLine(line)
-            if (direct != null) {
-                val (name, price) = direct
-                items.add(makeItem(position++, line, name, price))
-                i++
-                continue
-            }
-
-            // Name-only Zeile? Dann prüfen ob die nächste Zeile ein reiner Preis ist.
-            val nextLine = rawLines.getOrNull(i + 1)?.trim() ?: ""
-            val nextPrice = if (nextLine.isNotBlank() && !isMetadataLine(nextLine)) {
-                // Nächste Zeile ist ein reiner Preis, wenn sie fast nur aus einer Preis-Angabe besteht.
-                ITEM_PRICE_REGEX.find(nextLine)?.let { m ->
-                    val before = nextLine.substring(0, m.range.first).trim()
-                    if (before.isEmpty()) m.groupValues[1].replace(",", ".").toDoubleOrNull() else null
-                }
-            } else null
-
-            if (nextPrice != null && line.any { it.isLetter() } && !isMetadataLine(line)) {
-                val name = line.trim()
-                items.add(makeItem(position++, "$line $nextLine", name, nextPrice))
-                i += 2 // beide Zeilen verbraucht
-            } else {
-                i++
-            }
-        }
-        return items
-    }
-
-    private fun makeItem(position: Int, rawText: String, name: String, price: Double) =
+    private fun makeItem(position: Int, line: ParsedReceiptLine) =
         ReceiptItemEntity(
             id = UUID.randomUUID().toString(),
             receiptId = "",
             position = position,
-            rawText = rawText,
-            name = name,
-            quantity = 1.0,
-            unitPrice = price,
-            totalPrice = price,
+            rawText = line.rawText,
+            name = line.name,
+            quantity = line.quantity,
+            unitPrice = line.unitPrice,
+            totalPrice = line.totalPrice,
             matchedShoppingItemId = "",
             matchStatus = "",
             updatedAt = System.currentTimeMillis(),
@@ -384,7 +289,6 @@ class ReceiptScanner @Inject constructor(
 
     private companion object {
         val PRICE_REGEX = Regex("""\d+[.,]\d{2}""")
-        val ITEM_PRICE_REGEX = Regex("""(\d+[.,]\d{2})\s*(?:[A-Za-z]|€|EUR)?\s*$""")
 
         // Schlüsselwörter für die Gesamtsummen-Zeile (deutsche Bon-Varianten).
         val TOTAL_KEYWORDS = listOf("summe", "gesamt", "total", "zu zahlen", "zahlbetrag")
@@ -395,17 +299,5 @@ class ReceiptScanner @Inject constructor(
 
         // Bons älter als 2000 sind unplausibel (meist Fehl-Treffer aus Artikelnummern).
         val MIN_PLAUSIBLE_DATE: LocalDate = LocalDate.of(2000, 1, 1)
-
-        // Schlüsselwörter, die eine Zeile als Metadaten (kein Artikel) kennzeichnen.
-        // Wortgrenzen verhindern Substring-Fehltreffer. "eur"/"euro" sind bewusst
-        // NICHT enthalten, da Preisspalten oft "EUR" tragen (z. B. "1,99 EUR/kg").
-        val METADATA_REGEXES: List<Regex> = listOf(
-            "summe", "zwischensumme", "total", "gesamt", "zahlen", "zahlbetrag",
-            "betrag", "mwst", "steuer", "ust",
-            "netto", "brutto", "rückgeld", "ruckgeld", "gegeben", "rückgabe",
-            "kartenzahlung", "karte", "bar", "kasse", "kassierer", "bon", "beleg",
-            "rechnung", "datum", "uhrzeit", "zeit", "danke", "wiedersehen",
-            "rabatt",
-        ).map { Regex("""\b""" + Regex.escape(it) + """\b""") }
     }
 }
