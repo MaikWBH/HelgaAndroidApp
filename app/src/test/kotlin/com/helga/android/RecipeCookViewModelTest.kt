@@ -2,12 +2,10 @@ package com.helga.android
 
 import androidx.lifecycle.SavedStateHandle
 import com.helga.android.data.cooking.CookingTimerManager
-import com.helga.android.data.local.dao.RecipeHistoryDao
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.sync.SyncScheduler
 import com.helga.android.ui.recipes.RecipeCookViewModel
-import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -33,9 +31,6 @@ class RecipeCookViewModelTest {
         every { observeInstructions("r1") } returns flowOf(emptyList())
         every { observeIngredients("r1") } returns flowOf(emptyList())
     }
-    private val recipeHistoryDao = mockk<RecipeHistoryDao>(relaxed = true) {
-        coEvery { markCooked(any(), any(), any()) } returns 1
-    }
     private val timerManager = mockk<CookingTimerManager>(relaxed = true) {
         every { activeTimers } returns MutableStateFlow(emptyList())
     }
@@ -48,7 +43,6 @@ class RecipeCookViewModelTest {
         viewModel = RecipeCookViewModel(
             SavedStateHandle(mapOf("recipeId" to "r1")),
             repository,
-            recipeHistoryDao,
             syncScheduler,
             timerManager,
         )
@@ -62,7 +56,7 @@ class RecipeCookViewModelTest {
     @Test
     fun `cooking with stars sets the rating and records cooking`() = runTest {
         viewModel.confirmCooked(stars = 2)
-        coVerify { recipeHistoryDao.markCooked("r1", any(), any()) }
+        coVerify { repository.markCooked("r1", any(), any()) }
         coVerify { repository.setRating("r1", 2) }
         verify { syncScheduler.triggerOneShot() }
     }
@@ -76,7 +70,7 @@ class RecipeCookViewModelTest {
     @Test
     fun `skipping the rating keeps the stars and still records cooking`() = runTest {
         viewModel.confirmCooked(stars = 0)
-        coVerify { recipeHistoryDao.markCooked("r1", any(), any()) }
+        coVerify { repository.markCooked("r1", any(), any()) }
         coVerify(exactly = 0) { repository.setRating(any(), any()) }
     }
 }

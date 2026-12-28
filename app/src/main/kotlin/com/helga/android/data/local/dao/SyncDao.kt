@@ -20,9 +20,6 @@ interface SyncDao {
     @Query("SELECT id, is_favorite AS isFavorite, personalNotes, localImageUri FROM recipes WHERE id IN (:ids)")
     suspend fun recipeLocalFields(ids: List<String>): List<RecipeLocalFields>
 
-    @Query("SELECT id, localImageUri, source FROM receipts WHERE id IN (:ids)")
-    suspend fun receiptLocalFields(ids: List<String>): List<ReceiptLocalFields>
-
     @Query("SELECT id, updatedAt FROM recipe_ingredients")
     suspend fun ingredientTimestamps(): List<TimestampRow>
 
@@ -70,12 +67,6 @@ interface SyncDao {
 
     @Query("SELECT id, updatedAt FROM weekplan_constraints")
     suspend fun weekplanConstraintsTimestamps(): List<TimestampRow>
-
-    @Query("SELECT id, updatedAt FROM receipts")
-    suspend fun receiptTimestamps(): List<TimestampRow>
-
-    @Query("SELECT id, updatedAt FROM receipt_items")
-    suspend fun receiptItemTimestamps(): List<TimestampRow>
 
     @Query("SELECT id, updatedAt FROM monthly_budgets")
     suspend fun monthlyBudgetTimestamps(): List<TimestampRow>
@@ -223,5 +214,3 @@ interface SyncDao {
 data class TimestampRow(val id: String, val updatedAt: Long)
 
 data class RecipeLocalFields(val id: String, val isFavorite: Int, val personalNotes: String, val localImageUri: String)
-
-data class ReceiptLocalFields(val id: String, val localImageUri: String, val source: String)

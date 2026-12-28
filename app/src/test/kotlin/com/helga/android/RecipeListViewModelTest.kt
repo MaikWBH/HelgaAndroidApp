@@ -3,7 +3,8 @@ package com.helga.android
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApi
-import com.helga.android.data.remote.SyncApiFactory
+import com.helga.android.data.remote.ApiProvider
+import com.helga.android.data.repository.AiRepository
 import com.helga.android.data.remote.dto.AiClassifyResponse
 import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.sync.SyncScheduler
@@ -31,7 +32,7 @@ import org.junit.Test
 class RecipeListViewModelTest {
 
     private val api = mockk<SyncApi>()
-    private val apiFactory = mockk<SyncApiFactory> { coEvery { api() } returns api }
+    private val aiRepository = AiRepository(mockk<ApiProvider> { coEvery { api() } returns api })
     private val repository = mockk<RecipeRepository>(relaxed = true) {
         every { observeAll() } returns flowOf(
             listOf(
@@ -50,7 +51,7 @@ class RecipeListViewModelTest {
 
     @Before fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = RecipeListViewModel(repository, mockk(relaxed = true), mockk<SyncScheduler>(relaxed = true), apiFactory, preferences)
+        viewModel = RecipeListViewModel(repository, mockk(relaxed = true), mockk<SyncScheduler>(relaxed = true), aiRepository, preferences)
     }
 
     @After fun tearDown() { Dispatchers.resetMain() }

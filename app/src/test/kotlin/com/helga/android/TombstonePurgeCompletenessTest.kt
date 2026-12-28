@@ -38,7 +38,8 @@ class TombstonePurgeCompletenessTest {
 
     @Test
     fun `every synced table is purged only when synced and older than the cutoff`() {
-        val tables = syncedTables()
+        // Reine Server-Caches ohne Löschmarker: Jeder Abruf ersetzt sie ganz.
+        val tables = syncedTables() - setOf("receipt_lexicon", "receipt_aggregates")
         assertTrue("Nur ${tables.size} Tabellen gefunden – Regex kaputt?", tables.size >= 25)
 
         val source = syncDaoSource()

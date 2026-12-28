@@ -9,7 +9,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.helga.android.data.local.dao.MonthlyBudgetDao
 import com.helga.android.data.local.dao.OffProductDao
 import com.helga.android.data.local.dao.QuickEmojiDao
+import com.helga.android.data.local.dao.ReceiptAggregateDao
 import com.helga.android.data.local.dao.ReceiptDao
+import com.helga.android.data.local.dao.ReceiptLexiconDao
 import com.helga.android.data.local.dao.RecipeFeedbackDao
 import com.helga.android.data.local.dao.RecipeDao
 import com.helga.android.data.local.dao.RecipeHistoryDao
@@ -24,6 +26,8 @@ import com.helga.android.data.local.entity.CategoryEntity
 import com.helga.android.data.local.entity.IngredientEntity
 import com.helga.android.data.local.entity.InstructionEntity
 import com.helga.android.data.local.entity.MonthlyBudgetEntity
+import com.helga.android.data.local.entity.ReceiptAggregateEntity
+import com.helga.android.data.local.entity.ReceiptLexiconEntity
 import com.helga.android.data.local.entity.OffProductEntity
 import com.helga.android.data.local.entity.QuickEmojiEntity
 import com.helga.android.data.local.entity.ReceiptEntity
@@ -46,7 +50,7 @@ import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.local.entity.WeekplanSettingsEntity
 
 @Database(
-    version = 39,
+    version = 40,
     exportSchema = true,
     entities = [
         RecipeEntity::class,
@@ -70,6 +74,8 @@ import com.helga.android.data.local.entity.WeekplanSettingsEntity
         RecipeFeedbackEntity::class,
         ReceiptEntity::class,
         ReceiptItemEntity::class,
+        ReceiptLexiconEntity::class,
+        ReceiptAggregateEntity::class,
         MonthlyBudgetEntity::class,
         OffProductEntity::class,
         WeekplanDayMarkerEntity::class,
@@ -89,6 +95,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recipeHistoryDao(): RecipeHistoryDao
     abstract fun recipeFeedbackDao(): RecipeFeedbackDao
     abstract fun receiptDao(): ReceiptDao
+    abstract fun receiptLexiconDao(): ReceiptLexiconDao
+    abstract fun receiptAggregateDao(): ReceiptAggregateDao
     abstract fun monthlyBudgetDao(): MonthlyBudgetDao
     abstract fun offProductDao(): OffProductDao
 
@@ -824,103 +832,11 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /**
-         * Bugfix wochenplan A16: Ein Race zwischen `savePeriod()` und dem durch die Änderung
-         * von `currentPeriod` erneut ausgelösten `ensureWeek()` konnte beim Verlängern eines
-         * Zeitraums zwei `weekplan_days`-Zeilen mit demselben `planDate` erzeugen (doppelte
-         * Tageskarten). Der Race selbst ist in [com.helga.android.data.repository.WeekplanRepository]
-         * per Mutex behoben — hier werden bereits entstandene Duplikate einmalig zusammengeführt:
-         * Kind-Zeilen (Rezepte, Extras, Markerzuordnungen) wandern zur jeweils zuerst angelegten
-         * Zeile, die übrigen Duplikate werden soft-gelöscht und als dirty markiert, damit die
-         * Bereinigung auch zum Server synct.
-         */
-        private val MIGRATION_36_37 = object : Migration(36, 37) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                val now = System.currentTimeMillis()
-                db.execSQL(
-                    """
-                    CREATE TEMP TABLE dup_keep AS
-                    SELECT planDate, MIN(id) AS keep_id
-                    FROM weekplan_days
-                    WHERE deleted = 0
-                    GROUP BY planDate
-                    HAVING COUNT(*) > 1
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    """
-                    CREATE TEMP TABLE dup_map AS
-                    SELECT wd.id AS old_id, dk.keep_id AS keep_id
-                    FROM weekplan_days wd
-                    JOIN dup_keep dk ON wd.planDate = dk.planDate
-                    WHERE wd.deleted = 0 AND wd.id != dk.keep_id
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    """
-                    UPDATE weekplan_recipes
-                    SET weekplanDayId = (SELECT keep_id FROM dup_map WHERE old_id = weekplanDayId), dirty = 1
-                    WHERE weekplanDayId IN (SELECT old_id FROM dup_map)
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    """
-                    UPDATE weekplan_extras
-                    SET weekplanDayId = (SELECT keep_id FROM dup_map WHERE old_id = weekplanDayId), dirty = 1
-                    WHERE weekplanDayId IN (SELECT old_id FROM dup_map)
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    """
-                    UPDATE weekplan_day_marker_assignments
-                    SET weekplanDayId = (SELECT keep_id FROM dup_map WHERE old_id = weekplanDayId), dirty = 1
-                    WHERE weekplanDayId IN (SELECT old_id FROM dup_map)
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    "UPDATE weekplan_days SET deleted = 1, dirty = 1, updatedAt = $now WHERE id IN (SELECT old_id FROM dup_map)"
-                )
-                db.execSQL("DROP TABLE IF EXISTS dup_map")
-                db.execSQL("DROP TABLE IF EXISTS dup_keep")
-            }
-        }
-
-        /**
-         * wochenplan A17: Schloss pro Rezept statt pro Tag. Bestehende Tagessperren wandern auf
-         * die Rezepte des Tages; beide Seiten werden dirty markiert, damit der Server sie
-         * übernimmt (LWW über den neuen Zeitstempel).
-         */
-        private val MIGRATION_37_38 = object : Migration(37, 38) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                val now = System.currentTimeMillis()
-                db.execSQL("ALTER TABLE weekplan_recipes ADD COLUMN isLocked INTEGER NOT NULL DEFAULT 0")
-                // Tagessperren (A10) auf die aktiven Rezepte des Tages übertragen (Interview Frage 17)
-                db.execSQL(
-                    """
-                    UPDATE weekplan_recipes SET isLocked = 1, updatedAt = $now, dirty = 1
-                    WHERE deleted = 0 AND weekplanDayId IN (
-                        SELECT id FROM weekplan_days WHERE isLocked = 1 AND deleted = 0
-                    )
-                    """.trimIndent()
-                )
-                db.execSQL("UPDATE weekplan_days SET isLocked = 0, updatedAt = $now, dirty = 1 WHERE isLocked = 1")
-            }
-        }
-
-        /**
-         * Angehängte Tage merken sich ihre Woche (wochenplan A18). Bestehende Verlängerungen
-         * lassen sich nicht von Tagen der Folgewoche unterscheiden und werden nicht erraten.
-         */
-        private val MIGRATION_38_39 = object : Migration(38, 39) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE weekplan_days ADD COLUMN appendedToWeek TEXT NOT NULL DEFAULT ''")
-            }
-        }
-
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
+                // Ab Version 36 führt UnifyMigration alle Stände auf 40 zusammen.
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, *UnifyMigration.all)
                 .build()
     }
 }

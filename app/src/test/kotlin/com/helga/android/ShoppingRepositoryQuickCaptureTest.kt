@@ -15,7 +15,9 @@ import org.junit.Test
 class ShoppingRepositoryQuickCaptureTest {
 
     private val dao = mockk<ShoppingDao>(relaxed = true)
-    private val repository = ShoppingRepository(dao, mockk(relaxed = true), mockk(relaxed = true))
+    private val repository = ShoppingRepository(
+        dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+    )
 
     private fun item(id: String, deleted: Int = 0) =
         ShoppingItemEntity(id = id, listId = "L1", name = id, updatedAt = 100L, deleted = deleted)

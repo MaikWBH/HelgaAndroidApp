@@ -6,11 +6,10 @@ import java.io.File
 
 /**
  * Bewacht die Überdeckung durch die Navigationsleiste (Review wochenplan A17): `HelgaNavGraph`
- * polstert den NavHost nicht, sondern reicht die Höhe der Navigationsleiste nur als
- * `bottomPadding` an die Tabs weiter. Eine Hinweisleiste im Scaffold eines Tabs liegt ohne
- * dieses Padding hinter der Navigationsleiste — beim Wochenplan wäre „Rückgängig" nach
- * „Woche neu planen" unsichtbar. Reiner Quelltext-Abgleich wie [SyncCompletenessTest], weil
- * das Projekt keine UI-Tests hat.
+ * polstert den NavHost einmal für alle Bildschirme. Fehlt das, liegen Hinweisleisten hinter der
+ * Navigationsleiste — „Rückgängig" nach „Woche neu planen" wäre unsichtbar. Ein zusätzliches
+ * `bottomPadding` in einem Tab würde dagegen doppelt polstern. Reiner Quelltext-Abgleich, weil das
+ * Projekt keine UI-Tests hat.
  */
 class BottomNavigationOverlapTest {
 
@@ -22,22 +21,20 @@ class BottomNavigationOverlapTest {
         return dir
     }
 
-    @Test
-    fun `every tab that receives bottomPadding lifts its snackbar host above the navigation bar`() {
-        val uiSources = File(projectRoot(), "app/src/main/kotlin/com/helga/android/ui")
-            .walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
-            .filter { it.readText().contains("bottomPadding: Dp") }
-            .toList()
-        val snackbarHosts = uiSources.flatMap { file ->
-            Regex("""SnackbarHost\(([^)]*)\)""").findAll(file.readText()).map { file.name to it.value }.toList()
-        }
-        assertTrue("Keine SnackbarHost-Aufrufe in Tabs gefunden – Regex kaputt?", snackbarHosts.isNotEmpty())
+    private val sources get() = File(projectRoot(), "app/src/main/kotlin/com/helga/android")
 
-        val hidden = snackbarHosts.filter { (_, call) -> "bottomPadding" !in call }
-        assertTrue(
-            "Diese Hinweisleisten liegen hinter der Navigationsleiste (bottomPadding fehlt): $hidden",
-            hidden.isEmpty(),
-        )
+    @Test
+    fun `the nav host keeps every screen above the navigation bar`() {
+        val navGraph = File(sources, "HelgaNavGraph.kt").readText()
+        val scaffoldContent = navGraph.substringAfter(") { padding ->", missingDelimiterValue = "")
+        assertTrue("NavHost ohne Polsterung des Scaffolds", ".padding(padding)" in scaffoldContent.take(800))
+    }
+
+    @Test
+    fun `no tab adds the navigation bar height a second time`() {
+        val doubled = sources.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && "bottomPadding" in it.readText() }
+            .map { it.name }.toList()
+        assertTrue("Doppelte Polsterung über bottomPadding: $doubled", doubled.isEmpty())
     }
 }

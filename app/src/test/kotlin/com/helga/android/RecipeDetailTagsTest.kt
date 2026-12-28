@@ -44,8 +44,8 @@ class RecipeDetailTagsTest {
     @Test fun `detail shows at most five tags`() = runTest {
         val viewModel = RecipeDetailViewModel(
             SavedStateHandle(mapOf("recipeId" to "r1")),
-            repository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), preferences, mockk(relaxed = true), mockk(relaxed = true), cookedStats,
+            repository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), preferences,
+            mockk(relaxed = true), mockk(relaxed = true), cookedStats,
         )
         val tags = viewModel.shownTags.first { it.visible.isNotEmpty() }
         assertEquals(listOf("T7", "T1", "T2", "T3", "T4"), tags.visible)

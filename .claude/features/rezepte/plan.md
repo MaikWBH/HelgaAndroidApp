@@ -506,6 +506,10 @@ Umsetzungsplan für A11 und A12 (zusammen mit wochenplan A20 und plattform A6):
 Umsetzungsplan für A13 und A14 (zusammen mit einkaufsliste A9):
 [A13-zuletzt-gekocht-foto-import-rueckgaengig.md](A13-zuletzt-gekocht-foto-import-rueckgaengig.md).
 Umsetzungsplan für A15–A17: [A15-rezeptsuche-filter-vereinfachen.md](A15-rezeptsuche-filter-vereinfachen.md).
+- [x] **A18** — Markdown-Rezept-Import (Phase 7, dort als A11 geführt) · M · Impact hoch — **umgesetzt:** FAB-Eintrag „Markdown importieren",
+      KI-Vorlage (`res/raw/recipe_md_prompt.txt`) wird in die Zwischenablage kopiert, Antwort einfügen → Vorschau mit
+      Auswahl, Warnungen und Dubletten-Hinweis → Speichern mehrerer Rezepte auf einmal. Parser und Mapper laufen offline
+      (`RecipeMarkdownParser`, `RecipeMarkdownMapper`); Format und Grenzen: [markdown-format.md](markdown-format.md).
 
 ## Entscheidungen
 
@@ -527,3 +531,15 @@ Umsetzungsplan für A15–A17: [A15-rezeptsuche-filter-vereinfachen.md](A15-reze
 | 2026-12-11 | Tags: höchstens 15 im Filter-Blatt (angeheftete zuerst, dann die häufigsten), alle übrigen in einer durchsuchbaren Liste; Rezeptdetail höchstens 5; Groß-/Kleinschreibung egal; Anheften nur auf dem Handy | Frage 18 und der Zusatz zu Frage 17 („zu viele Tags machen so eine Übersicht unübersichtlich“) |
 | 2026-12-11 | Vegetarisch zeigt auch vegane Rezepte; mehrere Kategorien = ODER, die Gruppen untereinander UND | Ohne Rückfrage: vegan ist vegetarisch; die Frage nannte „mehrere antippen = alle davon“ |
 | 2026-12-11 | Suchumfang bleibt (Name, Beschreibung, Zutaten, Tags); Idee 25 wird nicht umgesetzt | Frage 19 |
+
+---
+
+**Phase 1 umgesetzt** (android-clean-architecture): ViewModels nutzen nur Repositories/UseCases; Details in [phasen/phase-1](../../phasen/phase-1-android-clean-architecture.md).
+
+## Phase 2 (mobile-android-design)
+
+- Phase 2 umgesetzt (2026-11-11): Theme, Insets, Strings, Rollen und Zustandserhalt für diesen Bereich angeglichen; siehe [phase-2](../../phasen/phase-2-mobile-android-design.md).
+
+## Phase 7
+
+- Phase 7: Markdown-Rezept-Import (A11) und Dauern lesbar angezeigt (`formatRecipeDuration`, F19); siehe [phase-7](../../phasen/phase-7-fixes-und-markdown-import.md).

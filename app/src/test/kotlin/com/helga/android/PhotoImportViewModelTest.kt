@@ -2,7 +2,8 @@ package com.helga.android
 
 import androidx.lifecycle.SavedStateHandle
 import com.helga.android.data.remote.SyncApi
-import com.helga.android.data.remote.SyncApiFactory
+import com.helga.android.data.remote.ApiProvider
+import com.helga.android.data.repository.AiRepository
 import com.helga.android.data.remote.dto.ImportedRecipeDto
 import com.helga.android.data.remote.dto.PhotoImportImage
 import com.helga.android.data.remote.dto.PhotoImportRequest
@@ -33,7 +34,7 @@ import java.io.IOException
 class PhotoImportViewModelTest {
 
     private val api = mockk<SyncApi>()
-    private val apiFactory = mockk<SyncApiFactory> { coEvery { api() } returns api }
+    private val aiRepository = AiRepository(mockk<ApiProvider> { coEvery { api() } returns api })
     private val encoder = mockk<RecipePhotoEncoder> {
         coEvery { encode("a") } returns "A"
         coEvery { encode("b") } returns "B"
@@ -45,7 +46,7 @@ class PhotoImportViewModelTest {
     @Before fun setUp() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
     @After fun tearDown() { Dispatchers.resetMain() }
 
-    private fun vm() = PhotoImportViewModel(handle, apiFactory, encoder, saver)
+    private fun vm() = PhotoImportViewModel(handle, aiRepository, encoder, saver)
 
     @Test fun `at most three photos are kept`() {
         val vm = vm()

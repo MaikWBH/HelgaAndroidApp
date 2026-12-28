@@ -1,10 +1,7 @@
 package com.helga.android.data.sync
 
-import com.helga.android.data.local.dao.ReceiptLocalFields
 import com.helga.android.data.local.dao.RecipeLocalFields
-import com.helga.android.data.local.entity.ReceiptEntity
 import com.helga.android.data.local.entity.RecipeEntity
-import com.helga.android.data.remote.dto.ReceiptDto
 import com.helga.android.data.remote.dto.RecipeDto
 
 /**
@@ -42,12 +39,6 @@ internal fun RecipeDto.unitedExtras(local: RecipeLocalFields): Pair<Int, String>
 internal fun RecipeEntity.uploadIfUnitedDiffers(server: RecipeDto, now: Long): RecipeEntity {
     val differs = isFavorite != (server.isFavorite ?: 0) || personalNotes != server.personalNotes.orEmpty()
     return if (deleted == 0 && differs) copy(dirty = 1, updatedAt = maxOf(now, server.updatedAt + 1)) else this
-}
-
-/** Bon vom Server übernehmen; Bild und Lesequelle sind gerätelokal und bleiben (sync A9). */
-internal fun ReceiptDto.toEntityKeeping(local: ReceiptLocalFields?): ReceiptEntity {
-    val entity = toEntity()
-    return if (local == null) entity else entity.copy(localImageUri = local.localImageUri, source = local.source)
 }
 
 /**

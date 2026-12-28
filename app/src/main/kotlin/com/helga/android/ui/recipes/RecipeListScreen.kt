@@ -1,5 +1,9 @@
 package com.helga.android.ui.recipes
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
@@ -61,7 +64,7 @@ import com.helga.android.R
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.util.ImageUrls
 import com.helga.android.ui.components.CreateFab
-import com.helga.android.ui.components.MealSlots
+import com.helga.android.data.model.MealSlots
 import com.helga.android.ui.components.SyncStatusIcon
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,9 +74,9 @@ fun RecipeListScreen(
     onCreateClick: () -> Unit,
     onImportClick: () -> Unit,
     onPhotoImportClick: () -> Unit,
+    onMarkdownImportClick: () -> Unit,
     onAiGenerateClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    bottomPadding: Dp = 0.dp,
     viewModel: RecipeListViewModel = hiltViewModel(),
 ) {
     val filter = viewModel.filter
@@ -86,9 +89,9 @@ fun RecipeListScreen(
     val unclassifiedRecipes by viewModel.unclassifiedRecipes.collectAsStateWithLifecycle()
     val uncategorizedRecipes by viewModel.uncategorizedRecipes.collectAsStateWithLifecycle()
 
-    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showOverflowMenu by rememberSaveable { mutableStateOf(false) }
     // Welche Liste der Sammel-Dialog zeigt: 0 = keiner, 1 = alle nicht eingeordneten, 2 = nur ohne Kategorie.
-    var bulkMode by remember { mutableIntStateOf(0) }
+    var bulkMode by rememberSaveable { mutableIntStateOf(0) }
     var classifyProgress by remember { mutableStateOf(0 to 0) }
 
     if (bulkMode != 0) {
@@ -128,7 +131,7 @@ fun RecipeListScreen(
                             }
                             DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("⚡ Alle klassifizieren ($unclassifiedCount)") },
+                                    text = { Text(stringResource(R.string.recipes_classify_all, unclassifiedCount)) },
                                     onClick = {
                                         bulkMode = 1
                                         showOverflowMenu = false
@@ -152,8 +155,7 @@ fun RecipeListScreen(
                 onAiGenerate = onAiGenerateClick,
                 onUrlImport = onImportClick,
                 onPhotoImport = onPhotoImportClick,
-                // FAB über der Bottom-Navigation halten, sonst liegt er dahinter
-                modifier = Modifier.padding(bottom = bottomPadding),
+                onMarkdownImport = onMarkdownImportClick,
             )
         },
     ) { padding ->
@@ -179,7 +181,7 @@ fun RecipeListScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + bottomPadding),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(recipes, key = { it.id }) { recipe ->
@@ -249,7 +251,7 @@ private fun RecipeRow(
                 if (recipe.totalTime.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = recipe.totalTime,
+                        text = formatRecipeDuration(recipe.totalTime),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -279,7 +281,7 @@ private fun RecipeThumbnail(
     Box(
         modifier = Modifier
             .size(72.dp)
-            .clip(RoundedCornerShape(8.dp)),
+            .clip(MaterialTheme.shapes.small),
     ) {
         if (imageUrl != null) {
             AsyncImage(
@@ -340,10 +342,10 @@ private fun BulkClassifyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rezepte klassifizieren") },
+        title = { Text(stringResource(R.string.recipes_classify_title)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("${unclassifiedRecipes.size} Rezepte sind noch nicht kategorisiert.",
+                Text(androidx.compose.ui.res.pluralStringResource(R.plurals.recipes_unclassified_count, unclassifiedRecipes.size, unclassifiedRecipes.size),
                     style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 if (isRunning) {

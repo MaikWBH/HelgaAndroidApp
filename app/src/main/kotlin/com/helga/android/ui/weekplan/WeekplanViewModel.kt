@@ -3,7 +3,6 @@ package com.helga.android.ui.weekplan
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.helga.android.data.local.entity.RecipeEntity
-import com.helga.android.data.local.entity.RecipeHistoryEntity
 import com.helga.android.data.local.entity.ShoppingListEntity
 import com.helga.android.data.local.entity.WeekplanConstraintsEntity
 import com.helga.android.data.local.entity.WeekplanDayEntity
@@ -15,12 +14,8 @@ import com.helga.android.data.model.PlanChange
 import com.helga.android.data.model.WeekplanExportItem
 import com.helga.android.data.model.WeekplanNutrition
 import com.helga.android.data.model.WeekplanUndo
-import com.helga.android.data.local.dao.RecipeDao
-import com.helga.android.data.local.dao.RecipeHistoryDao
-import com.helga.android.data.local.dao.ShoppingDao
-import com.helga.android.data.local.dao.WeekplanConstraintsDao
-import com.helga.android.data.local.dao.WeekplanDao
-import com.helga.android.data.local.dao.WeekplanSettingsDao
+import com.helga.android.data.repository.RecipeRepository
+import com.helga.android.data.repository.ShoppingRepository
 import com.helga.android.data.repository.WeekplanRepository
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.sync.SyncScheduler
@@ -47,7 +42,6 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 import java.util.Locale
-import java.util.UUID
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -82,15 +76,10 @@ sealed interface WeekplanEvent {
 @HiltViewModel
 class WeekplanViewModel @Inject constructor(
     private val repository: WeekplanRepository,
-    private val recipeDao: RecipeDao,
-    private val recipeHistoryDao: RecipeHistoryDao,
-    private val shoppingDao: ShoppingDao,
-    private val weekplanDao: WeekplanDao,
-    private val weekplanSettingsDao: WeekplanSettingsDao,
-    private val weekplanConstraintsDao: WeekplanConstraintsDao,
+    private val recipeRepository: RecipeRepository,
+    private val shoppingRepository: ShoppingRepository,
     private val preferences: AppPreferences,
     private val syncScheduler: SyncScheduler,
-    private val apiFactory: com.helga.android.data.remote.SyncApiFactory,
 ) : ViewModel() {
 
     private val _expandedDayIds = MutableStateFlow<Set<String>>(emptySet())
@@ -139,8 +128,8 @@ class WeekplanViewModel @Inject constructor(
             else {
                 val countFlows = dayList.map { day ->
                     combine(
-                        weekplanDao.observeRecipeCount(day.id),
-                        weekplanDao.observeExtraCount(day.id),
+                        repository.observeRecipeCount(day.id),
+                        repository.observeExtraCount(day.id),
                     ) { rc, ec -> day.id to DaySummary(rc, ec) }
                 }
                 combine(countFlows) { pairs -> pairs.toMap() }
@@ -152,7 +141,7 @@ class WeekplanViewModel @Inject constructor(
     val weekRecipes: StateFlow<Map<String, List<WeekplanRecipeEntity>>> = days
         .flatMapLatest { dayList ->
             if (dayList.isEmpty()) flowOf(emptyMap())
-            else weekplanDao.observeRecipesForDays(dayList.map { it.id })
+            else repository.observeRecipesForDays(dayList.map { it.id })
                 .map { recipes -> recipes.groupBy { it.weekplanDayId } }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -161,7 +150,7 @@ class WeekplanViewModel @Inject constructor(
     val weekExtras: StateFlow<Map<String, List<WeekplanExtraEntity>>> = days
         .flatMapLatest { dayList ->
             if (dayList.isEmpty()) flowOf(emptyMap())
-            else weekplanDao.observeExtrasForDays(dayList.map { it.id })
+            else repository.observeExtrasForDays(dayList.map { it.id })
                 .map { extras -> extras.groupBy { it.weekplanDayId } }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -184,7 +173,7 @@ class WeekplanViewModel @Inject constructor(
             .groupBy({ it.first }, { it.second })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    val allRecipes: StateFlow<Map<String, RecipeEntity>> = recipeDao.observeAll()
+    val allRecipes: StateFlow<Map<String, RecipeEntity>> = recipeRepository.observeAll()
         .map { list -> list.associateBy { it.id } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -211,7 +200,7 @@ class WeekplanViewModel @Inject constructor(
     val userAllergies: StateFlow<List<String>> = preferences.allergies
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val shoppingLists: StateFlow<List<ShoppingListEntity>> = shoppingDao.observeLists()
+    val shoppingLists: StateFlow<List<ShoppingListEntity>> = shoppingRepository.observeLists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val defaultShoppingListId: StateFlow<String> = preferences.defaultShoppingListId
@@ -223,7 +212,7 @@ class WeekplanViewModel @Inject constructor(
     /** Aufgeklappte Tage (wochenplan A20): beliebig viele; Start und Wochenwechsel = alle zu. */
     val expandedDayIds: StateFlow<Set<String>> = _expandedDayIds.asStateFlow()
 
-    val constraints: StateFlow<WeekplanConstraintsEntity> = weekplanConstraintsDao.observe()
+    val constraints: StateFlow<WeekplanConstraintsEntity> = repository.observeConstraints()
         .map { it ?: WeekplanConstraintsEntity() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekplanConstraintsEntity())
 
@@ -267,18 +256,9 @@ class WeekplanViewModel @Inject constructor(
         viewModelScope.launch {
             val validDays = if (planDays in setOf(7, 10, 14)) planDays else 7
             val validShoppingDay = shoppingDay.coerceIn(0, 6)
-            val now = System.currentTimeMillis()
             preferences.saveWeekplanDays(validDays)
             preferences.saveShoppingDay(validShoppingDay)
-            weekplanSettingsDao.upsert(
-                com.helga.android.data.local.entity.WeekplanSettingsEntity(
-                    id = "global",
-                    planDays = validDays,
-                    shoppingDay = validShoppingDay,
-                    updatedAt = now,
-                    dirty = 1,
-                )
-            )
+            repository.saveSettings(validDays, validShoppingDay)
             syncScheduler.triggerOneShot()
         }
     }
@@ -303,7 +283,7 @@ class WeekplanViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
                 dirty = 1,
             )
-            weekplanDao.upsertDay(updated)
+            repository.upsertDay(updated)
             syncScheduler.triggerOneShot()
         }
     }
@@ -315,7 +295,7 @@ class WeekplanViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
                 dirty = 1,
             )
-            weekplanDao.upsertDay(updated)
+            repository.upsertDay(updated)
             syncScheduler.triggerOneShot()
         }
     }
@@ -495,7 +475,7 @@ class WeekplanViewModel @Inject constructor(
         val ingredientsByRecipe = if (excludeAllergens.isEmpty()) {
             emptyMap()
         } else {
-            recipeDao.allActiveIngredients().groupBy({ it.recipeId }, { it.food })
+            recipeRepository.allActiveIngredients().groupBy({ it.recipeId }, { it.food })
         }
         return filterCandidateRecipes(candidates, constraints, ingredientsByRecipe, warnings)
     }
@@ -511,17 +491,17 @@ class WeekplanViewModel @Inject constructor(
         val active = allRecipes.value.values.filter { it.deleted == 0 }
         val since = LocalDate.now().minusDays(c.maxRepeatDays.toLong())
             .format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val recent = recipeHistoryDao.getRecentRecipeIds(since).toSet()
+        val recent = recipeRepository.recentRecipeIds(since).toSet()
         val fresh = active.filter { it.id !in recent }.ifEmpty { active }
         return applyRecipeFilters(fresh, c, warnings)
     }
 
     private suspend fun planScoring(c: WeekplanConstraintsEntity): PlanScoring = PlanScoring(
-        organicIds = if (c.preferOrganic == 1) recipeDao.recipeIdsWithOrganicTag().toSet() else emptySet(),
+        organicIds = if (c.preferOrganic == 1) recipeRepository.recipeIdsWithOrganicTag().toSet() else emptySet(),
     )
 
     private suspend fun storeConstraints(updated: WeekplanConstraintsEntity) {
-        weekplanConstraintsDao.upsert(
+        repository.upsertConstraints(
             updated.copy(id = "global", updatedAt = System.currentTimeMillis(), dirty = 1)
         )
     }
@@ -628,7 +608,7 @@ class WeekplanViewModel @Inject constructor(
         viewModelScope.launch {
             val fmt = DateTimeFormatter.ISO_LOCAL_DATE
             val monday = mondayForOffset(_weekOffset.value)
-            val previousDays = weekplanDao.getDaysBetween(
+            val previousDays = repository.daysBetween(
                 monday.minusWeeks(1).format(fmt),
                 monday.minusDays(1).format(fmt),
             )
@@ -658,24 +638,11 @@ class WeekplanViewModel @Inject constructor(
         }
     }
 
-    private suspend fun recordHistory(recipeId: String, planDate: String) {
-        val entry = RecipeHistoryEntity(
-            id = UUID.randomUUID().toString(),
-            recipeId = recipeId,
-            plannedDate = planDate,
-            updatedAt = System.currentTimeMillis(),
-            deleted = 0,
-            dirty = 1,
-        )
-        recipeHistoryDao.upsertAll(listOf(entry))
-    }
+    private suspend fun recordHistory(recipeId: String, planDate: String) =
+        recipeRepository.recordPlanned(recipeId, planDate, System.currentTimeMillis())
 
     suspend fun suggestItems(query: String): List<String> {
         if (query.length < 2) return emptyList()
-        return try {
-            apiFactory.api().suggestItems(query).suggestions
-        } catch (_: Exception) {
-            emptyList()
-        }
+        return shoppingRepository.suggestItems(query)
     }
 }

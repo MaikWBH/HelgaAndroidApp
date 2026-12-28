@@ -1,5 +1,13 @@
 package com.helga.android.ui.weekplan
 
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.CircleShape
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -104,7 +111,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.helga.android.R
 import com.helga.android.ui.components.DayMarkerChip
-import com.helga.android.ui.components.MealSlots
+import com.helga.android.data.model.MealSlots
 import com.helga.android.ui.components.mealSlotLabel
 import com.helga.android.ui.components.parseMarkerColor
 import com.helga.android.data.local.entity.RecipeEntity
@@ -115,7 +122,6 @@ import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanDayMarkerEntity
 import com.helga.android.data.local.entity.WeekplanExtraEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -125,7 +131,6 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeekplanScreen(
-    bottomPadding: Dp = 0.dp,
     onAddRecipeForDay: (dayId: String) -> Unit,
     onNavigateToRecipe: (recipeId: String) -> Unit,
     onNavigateToSettings: () -> Unit = {},
@@ -152,9 +157,9 @@ fun WeekplanScreen(
     val userAllergies by viewModel.userAllergies.collectAsStateWithLifecycle()
     val canExtendWeek by viewModel.canExtendWeek.collectAsStateWithLifecycle()
     val detachable by viewModel.detachableDay.collectAsStateWithLifecycle()
-    var exportPicker by remember { mutableStateOf<String?>(null) }
-    var showCreateSheet by remember { mutableStateOf(false) }
-    var showOverflowMenu by remember { mutableStateOf(false) }
+    var exportPicker by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCreateSheet by rememberSaveable { mutableStateOf(false) }
+    var showOverflowMenu by rememberSaveable { mutableStateOf(false) }
     var skipConfirmDay by remember { mutableStateOf<WeekplanDayEntity?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -163,6 +168,8 @@ fun WeekplanScreen(
 
     LaunchedEffect(weekOffset) { viewModel.ensureWeek() }
 
+    val exportCreatedMessage = stringResource(R.string.weekplan_export_created)
+    val exportActionLabel = stringResource(R.string.weekplan_export_to_list)
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             // Neue Meldung ersetzt die alte, statt sich hinten anzustellen.
@@ -285,14 +292,14 @@ fun WeekplanScreen(
             )
         },
         // Über der Navigationsleiste halten, sonst liegt „Rückgängig" dahinter (Review A17)
-        snackbarHost = { SnackbarHost(snackbarHostState, modifier = Modifier.padding(bottom = bottomPadding)) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp + bottomPadding),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "week_nav") {
@@ -558,21 +565,21 @@ private fun DayCard(
                         Text(
                             text = "⚡",
                             color = if (day.isQuickDay == 1) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
                     }
                     IconButton(onClick = onToggleGuest) {
                         Text(
                             text = "👥",
                             color = if (day.isGuestDay == 1) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
                     }
                     IconButton(onClick = onToggleSkip) {
                         Text(
                             text = "🚫",
                             color = if (day.isSkipped == 1) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
                     }
                     IconButton(onClick = onExport) {
@@ -627,16 +634,16 @@ private fun DayCard(
                     Spacer(Modifier.height(4.dp))
                 }
 
-                var noteText by remember(day.id) { mutableStateOf(day.note) }
+                var noteText by rememberSaveable(day.id) { mutableStateOf(day.note) }
                 // Stand, den das Feld zuletzt geladen oder gespeichert hat: nur Eingaben des Nutzers
                 // schreiben, nicht der Zustand, der beim Zuklappen oder Wegscrollen noch alt sein kann
-                var savedNote by remember(day.id) { mutableStateOf(day.note) }
+                var savedNote by rememberSaveable(day.id) { mutableStateOf(day.note) }
 
                 DisposableEffect(day.id) {
                     onDispose { if (noteText != savedNote) onNoteChange(noteText) }
                 }
 
-                var extraInput by remember { mutableStateOf("") }
+                var extraInput by rememberSaveable { mutableStateOf("") }
                 var extraSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
 
                 LaunchedEffect(extraInput) {
@@ -735,7 +742,7 @@ private fun DayCard(
                                     Box(
                                         modifier = Modifier
                                             .size(10.dp)
-                                            .clip(RoundedCornerShape(50))
+                                            .clip(CircleShape)
                                             .background(parseMarkerColor(marker.color)),
                                     )
                                 },
@@ -788,7 +795,7 @@ private fun DayCard(
  */
 @Composable
 private fun MealSlotBadge(mealSlot: String, onMealSlotChange: ((String) -> Unit)?) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val color = when (mealSlot) {
         MealSlots.BREAKFAST -> MaterialTheme.colorScheme.tertiaryContainer
         MealSlots.LUNCH -> MaterialTheme.colorScheme.primaryContainer
@@ -801,8 +808,10 @@ private fun MealSlotBadge(mealSlot: String, onMealSlotChange: ((String) -> Unit)
     Box {
         Surface(
             color = color,
-            shape = RoundedCornerShape(4.dp),
-            modifier = if (onMealSlotChange != null) Modifier.clickable { expanded = true } else Modifier,
+            shape = MaterialTheme.shapes.extraSmall,
+            modifier = if (onMealSlotChange != null) Modifier
+                .minimumInteractiveComponentSize()
+                .clickable(role = Role.Button) { expanded = true } else Modifier,
         ) {
             Text(
                 text = label,
@@ -845,15 +854,15 @@ private fun RecipeItemRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onNavigate),
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onNavigate),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(80.dp)
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(MaterialTheme.shapes.small),
         ) {
             if (imageUrl != null) {
                 AsyncImage(
@@ -979,8 +988,8 @@ private fun ShoppingListPickerDialog(
     onConfirm: (String, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var servings by remember { mutableIntStateOf(2) }
-    var selectedListId by remember { mutableStateOf(defaultListId.ifBlank { lists.firstOrNull()?.id.orEmpty() }) }
+    var servings by rememberSaveable { mutableStateOf(2) }
+    var selectedListId by rememberSaveable { mutableStateOf(defaultListId.ifBlank { lists.firstOrNull()?.id.orEmpty() }) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1011,11 +1020,15 @@ private fun ShoppingListPickerDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedListId = list.id }
+                                .selectable(
+                                    selected = list.id == selectedListId,
+                                    role = Role.RadioButton,
+                                    onClick = { selectedListId = list.id },
+                                )
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = list.id == selectedListId, onClick = { selectedListId = list.id })
+                            RadioButton(selected = list.id == selectedListId, onClick = null)
                             Text(list.name, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -1058,11 +1071,15 @@ private fun ExportPreviewDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onToggle(item.key) }
+                                .toggleable(
+                                    value = checked,
+                                    role = Role.Checkbox,
+                                    onValueChange = { onToggle(item.key) },
+                                )
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(checked = checked, onCheckedChange = { onToggle(item.key) })
+                            Checkbox(checked = checked, onCheckedChange = null)
                             Column {
                                 val label = buildString {
                                     if (item.quantity > 0) {
@@ -1124,6 +1141,23 @@ private fun weekplanEventMessage(context: Context, event: WeekplanEvent): String
     WeekplanEvent.NoPreviousWeek -> context.getString(R.string.weekplan_no_previous_week)
 }
 
+/** Merkt sich angefangene Regel-Änderungen beim Drehen des Handys: Texte und Zahlen der Regler, sonst Vorgaben. */
+private val ConstraintsSaver = listSaver<WeekplanConstraintsEntity, Any>(
+    save = {
+        listOf(
+            it.id, it.maxMeatPerWeek, it.maxFishPerWeek, it.minVegetarianPerWeek, it.maxRepeatDays,
+            it.maxKcalPerPortion, it.preferOrganic, it.excludeAllergens,
+        )
+    },
+    restore = {
+        WeekplanConstraintsEntity(
+            id = it[0] as String, maxMeatPerWeek = it[1] as Int, maxFishPerWeek = it[2] as Int,
+            minVegetarianPerWeek = it[3] as Int, maxRepeatDays = it[4] as Int, maxKcalPerPortion = it[5] as Int,
+            preferOrganic = it[6] as Int, excludeAllergens = it[7] as String,
+        )
+    },
+)
+
 /**
  * Auswahl vor dem Planen (wochenplan A17): schützt vor versehentlichem Generieren. Die Regler
  * liegen eingeklappt hinter „Regeln anpassen"; Änderungen gelten für diesen Lauf und werden
@@ -1139,8 +1173,8 @@ private fun CreatePlanSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var draft by remember(constraints) { mutableStateOf(constraints) }
-    var rulesExpanded by remember { mutableStateOf(false) }
+    var draft by rememberSaveable(constraints, stateSaver = ConstraintsSaver) { mutableStateOf(constraints) }
+    var rulesExpanded by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(

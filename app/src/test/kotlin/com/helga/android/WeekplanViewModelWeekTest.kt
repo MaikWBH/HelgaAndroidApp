@@ -2,12 +2,11 @@ package com.helga.android
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
-import com.helga.android.data.local.dao.RecipeDao
-import com.helga.android.data.local.dao.WeekplanDao
 import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.model.WeekplanUndo
 import com.helga.android.data.preferences.AppPreferences
+import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.repository.WeekplanRepository
 import com.helga.android.data.sync.SyncScheduler
 import com.helga.android.ui.weekplan.WeekplanEvent
@@ -44,6 +43,7 @@ class WeekplanViewModelWeekTest {
     private val stored = MutableStateFlow(own + nextMonday)
     private val repository = mockk<WeekplanRepository>(relaxed = true) {
         every { observeDaysBetween(any(), any()) } returns stored
+        every { observeRecipesForDays(any()) } returns flowOf(emptyList())
     }
     private val preferences = mockk<AppPreferences>(relaxed = true) {
         every { weekplanDays } returns flowOf(7)
@@ -54,23 +54,15 @@ class WeekplanViewModelWeekTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val weekplanDao = mockk<WeekplanDao>(relaxed = true) {
-            every { observeRecipesForDays(any()) } returns flowOf(emptyList())
-        }
-        val recipeDao = mockk<RecipeDao>(relaxed = true) {
+        val recipeRepository = mockk<RecipeRepository>(relaxed = true) {
             every { observeAll() } returns flowOf(emptyList())
         }
         viewModel = WeekplanViewModel(
             repository = repository,
-            recipeDao = recipeDao,
-            recipeHistoryDao = mockk(relaxed = true),
-            shoppingDao = mockk(relaxed = true),
-            weekplanDao = weekplanDao,
-            weekplanSettingsDao = mockk(relaxed = true),
-            weekplanConstraintsDao = mockk(relaxed = true),
+            recipeRepository = recipeRepository,
+            shoppingRepository = mockk(relaxed = true),
             preferences = preferences,
             syncScheduler = syncScheduler,
-            apiFactory = mockk(relaxed = true),
         )
     }
 

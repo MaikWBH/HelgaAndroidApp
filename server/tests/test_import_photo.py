@@ -5,14 +5,13 @@
 import os
 import sys
 
-import httpx
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import ai, db, main  # noqa: E402
+from app import ai, ai_client, db, main, settings  # noqa: E402
 
 KEY = {"X-Api-Key": "test-key"}
 
@@ -20,7 +19,8 @@ KEY = {"X-Api-Key": "test-key"}
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "test.db"))
-    monkeypatch.setattr(main, "API_KEY", "test-key")
+    monkeypatch.setattr(settings, "API_KEY", "test-key")
+    monkeypatch.setattr(settings, "RECEIPT_QUEUE_INTERVAL_SEC", 0)
     with TestClient(main.app) as c:
         yield c
 
@@ -57,11 +57,11 @@ def test_parse_names_an_untitled_recipe():
 
 
 def test_one_image_keeps_the_receipt_payload():
-    assert ai._openai_user_content("t", [("AAA", "image/jpeg")]) == [
+    assert ai_client.openai_user_content("t", [("AAA", "image/jpeg")]) == [
         {"type": "text", "text": "t"},
         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAA", "detail": "high"}},
     ]
-    assert ai._anthropic_user_content("t", [("AAA", "image/jpeg")]) == [
+    assert ai_client.anthropic_user_content("t", [("AAA", "image/jpeg")]) == [
         {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AAA"}},
         {"type": "text", "text": "t"},
     ]
@@ -69,9 +69,9 @@ def test_one_image_keeps_the_receipt_payload():
 
 def test_vision_content_keeps_the_photo_order():
     images = [("AAA", "image/jpeg"), ("BBB", "image/png")]
-    assert [p["image_url"]["url"] for p in ai._openai_user_content("t", images)[1:]] == [
+    assert [p["image_url"]["url"] for p in ai_client.openai_user_content("t", images)[1:]] == [
         "data:image/jpeg;base64,AAA", "data:image/png;base64,BBB"]
-    assert [p["source"]["data"] for p in ai._anthropic_user_content("t", images)[:2]] == ["AAA", "BBB"]
+    assert [p["source"]["data"] for p in ai_client.anthropic_user_content("t", images)[:2]] == ["AAA", "BBB"]
 
 
 def test_all_photos_go_into_one_call(client, monkeypatch):
@@ -81,7 +81,7 @@ def test_all_photos_go_into_one_call(client, monkeypatch):
         calls.append(images)
         return RAW
 
-    monkeypatch.setattr(ai, "_vision", fake_vision)
+    monkeypatch.setattr(ai_client, "vision_text", fake_vision)
     body = {"images": [{"image_base64": "AAA"}, {"image_base64": "BBB", "mime_type": "image/png"}]}
     r = client.post("/api/ai/import-photo", json=body, headers=KEY)
     assert r.status_code == 200 and r.json()["name"] == "Linsensuppe"
@@ -98,18 +98,18 @@ def test_no_recipe_on_the_photos_is_422(client, monkeypatch):
     async def fake_vision(*_, **__):
         return "Kein Rezept zu sehen."
 
-    monkeypatch.setattr(ai, "_vision", fake_vision)
+    monkeypatch.setattr(ai_client, "vision_text", fake_vision)
     r = client.post("/api/ai/import-photo", json=ONE_PHOTO, headers=KEY)
     assert r.status_code == 422 and r.json()["detail"] == "Auf den Fotos wurde kein Rezept erkannt"
 
 
 def test_unreachable_ai_is_502(client, monkeypatch):
     async def fake_vision(*_, **__):
-        raise httpx.ConnectError("weg")
+        raise ai_client.AiUpstreamError("weg")
 
-    monkeypatch.setattr(ai, "_vision", fake_vision)
+    monkeypatch.setattr(ai_client, "vision_text", fake_vision)
     r = client.post("/api/ai/import-photo", json=ONE_PHOTO, headers=KEY)
-    assert r.status_code == 502 and r.json()["detail"] == "KI nicht erreichbar"
+    assert r.status_code == 502 and r.json()["detail"] == "KI-Dienst hat nicht geantwortet"
 
 
 def test_photo_import_needs_the_api_key(client):

@@ -3,15 +3,16 @@ package com.helga.android.ui.recipes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.helga.android.data.preferences.AppPreferences
-import com.helga.android.data.remote.SyncApiFactory
 import com.helga.android.data.remote.dto.AiClassifyRequest
 import com.helga.android.data.model.recipeCategoryOf
+import com.helga.android.data.repository.AiRepository
 import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.repository.withClassification
 import com.helga.android.data.sync.SyncScheduler
 import com.helga.android.data.sync.SyncStatus
 import com.helga.android.data.sync.SyncStatusHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -26,7 +27,7 @@ class RecipeListViewModel @Inject constructor(
     private val repository: RecipeRepository,
     syncStatusHolder: SyncStatusHolder,
     private val syncScheduler: SyncScheduler,
-    private val apiFactory: SyncApiFactory,
+    private val aiRepository: AiRepository,
     private val preferences: AppPreferences,
 ) : ViewModel() {
 
@@ -74,7 +75,7 @@ class RecipeListViewModel @Inject constructor(
                     val ingredients = repository.ingredientsForRecipe(recipeId).map { it.food }
                     val tags = repository.tagsByRecipeId(recipeId).map { it.name }
 
-                    val result = apiFactory.api().classifyRecipe(
+                    val result = aiRepository.classifyRecipe(
                         AiClassifyRequest(
                             name = recipe.name,
                             description = recipe.description,
@@ -83,6 +84,8 @@ class RecipeListViewModel @Inject constructor(
                         )
                     )
                     repository.upsertLocal(recipe.withClassification(result))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.w(e, "Fehler bei Klassifizierung von $recipeId")
                 }

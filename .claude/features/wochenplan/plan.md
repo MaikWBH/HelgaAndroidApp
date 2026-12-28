@@ -845,3 +845,15 @@ abgehakt wird beides in rezepte.
 | 2026-12-06 | Nur die Kopfzeile schaltet (Pfeil als Zustandsanzeige), nicht die ganze Karte; Schloss/Tausch/Verschieben nur im offenen Tag; leerer Tag „Noch nichts geplant" | Ohne Rückfrage: im offenen Tag liegen Textfelder und Chips — ein Fehltipp daneben soll den Tag nicht schließen; die Knöpfe passen nicht in eine Namenszeile, und ein Tipp öffnet den Tag |
 | 2026-12-06 | Daumen im offenen Tag entfallen, der Planer rankt nach Sternen (unbewertet = 3) | Sterne-Interview Fragen 10–11, umgesetzt unter [rezepte](../rezepte/plan.md) A11 |
 | 2026-12-05 | Umsetzungsplan A17 in sieben Tasks, Planer als reine Funktionen mit festem Zufall testbar; vorab in einem Wegwerf-Prototyp vollständig gebaut und geprüft | Plan: [A17-wochenplan-vereinfachen.md](A17-wochenplan-vereinfachen.md); der Prototyp deckte den Alphabet-Vorzug auf |
+
+---
+
+**Phase 1 umgesetzt** (android-clean-architecture): ViewModels nutzen nur Repositories/UseCases; Details in [phasen/phase-1](../../phasen/phase-1-android-clean-architecture.md).
+
+## Phase 2 (mobile-android-design)
+
+- Phase 2 umgesetzt (2026-11-11): Theme, Insets, Strings, Rollen und Zustandserhalt für diesen Bereich angeglichen; siehe [phase-2](../../phasen/phase-2-mobile-android-design.md).
+
+## Phase 8 (Wochenbilanz)
+
+- Phase 8 umgesetzt (Stufe B): Die Wochenbilanz (`weekBalance`) beobachtet die Rezepte der Tage als Flow und aktualisiert sich beim Hinzufügen und Entfernen; siehe [phase-8](../../phasen/phase-8-server-haertung-und-robustheit.md).

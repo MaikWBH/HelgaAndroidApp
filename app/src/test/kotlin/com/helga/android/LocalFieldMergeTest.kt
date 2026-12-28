@@ -1,8 +1,6 @@
 package com.helga.android
 
-import com.helga.android.data.local.dao.ReceiptLocalFields
 import com.helga.android.data.local.dao.RecipeLocalFields
-import com.helga.android.data.remote.dto.ReceiptDto
 import com.helga.android.data.remote.dto.RecipeDto
 import com.helga.android.data.sync.mergeNotes
 import com.helga.android.data.sync.toEntityKeeping
@@ -60,12 +58,5 @@ class LocalFieldMergeTest {
         assertEquals(1, e.isFavorite)
         assertEquals("S", e.personalNotes)
         assertEquals("", e.localImageUri)
-    }
-
-    @Test
-    fun `receipt keeps its local image and source`() {
-        val e = ReceiptDto(id = "b1", updatedAt = 200L).toEntityKeeping(ReceiptLocalFields("b1", "/files/receipts/b1.jpg", "ai"))
-        assertEquals("/files/receipts/b1.jpg", e.localImageUri)
-        assertEquals("ai", e.source)
     }
 }

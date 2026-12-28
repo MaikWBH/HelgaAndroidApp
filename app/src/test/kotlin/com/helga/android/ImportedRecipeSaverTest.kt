@@ -113,7 +113,7 @@ class ImportedRecipeSaverTest {
     @Test fun `url import saves through the shared saver and then closes`() = runTest {
         val sharedSaver = mockk<ImportedRecipeSaver> { coEvery { save(any()) } returns "r1" }
         var closed = false
-        UrlImportViewModel(apiFactory, sharedSaver).save(ImportedRecipeDto(name = "A")) { closed = true }
+        UrlImportViewModel(com.helga.android.data.repository.AiRepository(apiFactory), sharedSaver).save(ImportedRecipeDto(name = "A")) { closed = true }
         coVerify { sharedSaver.save(ImportedRecipeDto(name = "A")) }
         assertTrue(closed)
     }

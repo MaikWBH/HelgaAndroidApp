@@ -20,7 +20,9 @@ import org.junit.Test
 class WeekplanRepositoryPlanTest {
 
     private val dao = mockk<WeekplanDao>(relaxed = true)
-    private val repository = WeekplanRepository(dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+    private val repository = WeekplanRepository(
+        dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+    )
 
     private fun entry(id: String, dayId: String = "d1", position: Int = 0, locked: Int = 0) = WeekplanRecipeEntity(
         id = id, weekplanDayId = dayId, recipeId = "r-$id", position = position, mealSlot = "dinner",

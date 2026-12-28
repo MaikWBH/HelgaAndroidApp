@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import db, main  # noqa: E402
+from app import db, main, settings  # noqa: E402
 
 KEY = {"X-Api-Key": "test-key"}
 
@@ -21,7 +21,8 @@ KEY = {"X-Api-Key": "test-key"}
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "test.db"))
-    monkeypatch.setattr(main, "API_KEY", "test-key")
+    monkeypatch.setattr(settings, "API_KEY", "test-key")
+    monkeypatch.setattr(settings, "RECEIPT_QUEUE_INTERVAL_SEC", 0)
     with TestClient(main.app) as c:  # startet init_db über lifespan
         yield c
 

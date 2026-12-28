@@ -1,12 +1,11 @@
 package com.helga.android
 
 import app.cash.turbine.test
-import com.helga.android.data.local.dao.RecipeDao
-import com.helga.android.data.local.dao.WeekplanDao
 import com.helga.android.data.local.entity.RecipeEntity
 import com.helga.android.data.local.entity.WeekplanDayEntity
 import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.preferences.AppPreferences
+import com.helga.android.data.repository.RecipeRepository
 import com.helga.android.data.repository.WeekplanRepository
 import com.helga.android.ui.weekplan.WeekBalance
 import com.helga.android.ui.weekplan.WeekplanViewModel
@@ -51,27 +50,19 @@ class WeekplanViewModelBalanceTest {
         val entries = MutableStateFlow<List<WeekplanRecipeEntity>>(emptyList())
         val repository = mockk<WeekplanRepository>(relaxed = true) {
             every { observeDaysBetween(any(), any()) } returns flowOf(listOf(day))
-        }
-        val weekplanDao = mockk<WeekplanDao>(relaxed = true) {
             every { observeRecipesForDays(any()) } returns entries
-            coEvery { recipesForDay("d1") } answers { entries.value }
         }
-        val recipeDao = mockk<RecipeDao>(relaxed = true) {
+        val recipeRepository = mockk<RecipeRepository>(relaxed = true) {
             every { observeAll() } returns flowOf(
                 listOf(RecipeEntity(id = "fish", proteinType = "Fisch"), RecipeEntity(id = "veg", proteinType = "Vegetarisch")),
             )
         }
         val viewModel = WeekplanViewModel(
             repository = repository,
-            recipeDao = recipeDao,
-            recipeHistoryDao = mockk(relaxed = true),
-            shoppingDao = mockk(relaxed = true),
-            weekplanDao = weekplanDao,
-            weekplanSettingsDao = mockk(relaxed = true),
-            weekplanConstraintsDao = mockk(relaxed = true),
+            recipeRepository = recipeRepository,
+            shoppingRepository = mockk(relaxed = true),
             preferences = mockk<AppPreferences>(relaxed = true) { every { weekplanDays } returns flowOf(7) },
             syncScheduler = mockk(relaxed = true),
-            apiFactory = mockk(relaxed = true),
         )
 
         viewModel.weekBalance.test {

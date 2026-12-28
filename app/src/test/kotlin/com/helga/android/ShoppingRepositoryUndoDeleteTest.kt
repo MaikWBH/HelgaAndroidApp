@@ -14,7 +14,9 @@ import org.junit.Test
 class ShoppingRepositoryUndoDeleteTest {
 
     private val dao = mockk<ShoppingDao>(relaxed = true)
-    private val repository = ShoppingRepository(dao, mockk(relaxed = true), mockk(relaxed = true))
+    private val repository = ShoppingRepository(
+        dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+    )
 
     private fun item(id: String, deleted: Int = 0, checked: Int = 0, updatedAt: Long = 1L, dirty: Int = 0) =
         ShoppingItemEntity(id = id, listId = "l1", name = id, isChecked = checked, updatedAt = updatedAt, deleted = deleted, dirty = dirty)

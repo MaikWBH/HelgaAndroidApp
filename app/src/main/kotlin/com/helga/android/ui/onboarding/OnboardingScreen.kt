@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import com.helga.android.ui.components.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -24,7 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.helga.android.R
 import com.helga.android.ui.components.BarcodeScanner
+import com.helga.android.ui.components.PreviewSurface
+import com.helga.android.ui.components.ThemePreviews
 
 @Composable
 fun OnboardingScreen(
@@ -45,8 +47,8 @@ fun OnboardingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showScanner by remember { mutableStateOf(false) }
-    var cameraDenied by remember { mutableStateOf(false) }
+    var showScanner by rememberSaveable { mutableStateOf(false) }
+    var cameraDenied by rememberSaveable { mutableStateOf(false) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -76,7 +78,27 @@ fun OnboardingScreen(
         return
     }
 
-    Scaffold { padding ->
+    OnboardingContent(
+        state = state,
+        onServerUrlChange = viewModel::setServerUrl,
+        onApiKeyChange = viewModel::setApiKey,
+        onTestConnection = { viewModel.testConnection(onSuccess = onContinue) },
+        onScan = ::startScan,
+        cameraDenied = cameraDenied,
+    )
+}
+
+@Composable
+internal fun OnboardingContent(
+    state: OnboardingState,
+    onServerUrlChange: (String) -> Unit,
+    onApiKeyChange: (String) -> Unit,
+    onTestConnection: () -> Unit,
+    onScan: () -> Unit,
+    cameraDenied: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(modifier = modifier) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -98,7 +120,7 @@ fun OnboardingScreen(
             Spacer(Modifier.height(8.dp))
 
             Button(
-                onClick = { startScan() },
+                onClick = onScan,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.onboarding_scan_qr))
@@ -126,7 +148,7 @@ fun OnboardingScreen(
 
             OutlinedTextField(
                 value = state.serverUrl,
-                onValueChange = viewModel::setServerUrl,
+                onValueChange = onServerUrlChange,
                 label = { Text(stringResource(R.string.onboarding_server_url)) },
                 placeholder = { Text(stringResource(R.string.onboarding_server_url_hint)) },
                 singleLine = true,
@@ -136,7 +158,7 @@ fun OnboardingScreen(
 
             OutlinedTextField(
                 value = state.apiKey,
-                onValueChange = viewModel::setApiKey,
+                onValueChange = onApiKeyChange,
                 label = { Text(stringResource(R.string.onboarding_api_key)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -148,13 +170,13 @@ fun OnboardingScreen(
             ValidationFeedback(state.validation)
 
             Button(
-                onClick = { viewModel.testConnection(onSuccess = onContinue) },
+                onClick = onTestConnection,
                 enabled = state.validation != Validation.Testing &&
                     state.serverUrl.isNotBlank() && state.apiKey.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (state.validation == Validation.Testing) {
-                    CircularProgressIndicator(
+                    LoadingIndicator(
                         modifier = Modifier.height(20.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -185,4 +207,23 @@ private fun ValidationFeedback(validation: Validation) {
             MaterialTheme.colorScheme.error
     }
     Text(text = text, color = color, style = MaterialTheme.typography.bodyMedium)
+}
+
+@ThemePreviews
+@Composable
+private fun OnboardingContentPreview() {
+    PreviewSurface {
+        OnboardingContent(
+            state = OnboardingState(
+                serverUrl = "http://192.168.1.10:8000",
+                apiKey = "geheim",
+                validation = Validation.Success,
+            ),
+            onServerUrlChange = {},
+            onApiKeyChange = {},
+            onTestConnection = {},
+            onScan = {},
+            cameraDenied = false,
+        )
+    }
 }

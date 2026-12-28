@@ -42,6 +42,8 @@ class WeekplanRepositoryDayCreationTest {
 
         val repository = WeekplanRepository(
             weekplanDao = weekplanDao,
+            weekplanSettingsDao = mockk(relaxed = true),
+            weekplanConstraintsDao = mockk(relaxed = true),
             recipeDao = mockk<RecipeDao>(relaxed = true),
             recipeRepository = mockk<RecipeRepository>(relaxed = true),
             shoppingRepository = mockk<ShoppingRepository>(relaxed = true),

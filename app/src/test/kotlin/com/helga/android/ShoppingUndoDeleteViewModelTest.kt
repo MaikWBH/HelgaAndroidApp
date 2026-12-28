@@ -42,7 +42,7 @@ class ShoppingUndoDeleteViewModelTest {
         }
         viewModel = ShoppingListViewModel(
             repository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), mockk(relaxed = true), syncScheduler, mockk(relaxed = true), preferences,
+            mockk(relaxed = true), syncScheduler, mockk(relaxed = true), preferences,
             SavedStateHandle(),
         )
     }

@@ -44,8 +44,7 @@ class CookedDisplayTest {
     private fun detailViewModel() = RecipeDetailViewModel(
         SavedStateHandle(mapOf("recipeId" to "r1")),
         repository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        cookedStatsRepository,
+        mockk(relaxed = true), mockk(relaxed = true), cookedStatsRepository,
     )
 
     private fun pickerViewModel() = WeekplanRecipePickerViewModel(

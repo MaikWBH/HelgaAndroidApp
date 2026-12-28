@@ -238,3 +238,23 @@ Freitext. Umsetzungsplan:
 | 2026-12-09 | Gesprochene Artikel landen direkt in der Liste, mit „Rückgängig“ | Frage 20 in plattform: Gesprochenes ist kurz und gezielt, eine Vorschau wäre ein Tipp zu viel |
 | 2026-12-09 | Ein gemeinsamer Freitext-Zerleger für Sprache, Teilen und Widget | Gleiche Regeln überall (Trennung an Komma, Zeilen, „und“; Zahlwörter → Menge), nur einmal zu testen |
 | 2026-12-11 | Rückgängig nach „Artikel löschen“ und „Erledigte löschen“; zurück kommen nur Artikel, die noch als gelöscht da sind | Idee 12 (gewählt am 2026-12-11); gleiches Muster wie „Rückgängig“ nach der Spracheingabe (A8); ein anderes Gerät kann den Artikel inzwischen wiederhergestellt haben |
+
+---
+
+**Phase 1 umgesetzt** (android-clean-architecture): ViewModels nutzen nur Repositories/UseCases; Details in [phasen/phase-1](../../phasen/phase-1-android-clean-architecture.md).
+
+## Phase 2 (mobile-android-design)
+
+- Phase 2 umgesetzt (2026-11-11): Theme, Insets, Strings, Rollen und Zustandserhalt für diesen Bereich angeglichen; siehe [phase-2](../../phasen/phase-2-mobile-android-design.md).
+
+## Phase 3b (automatische Gang-Zuordnung)
+
+- Neue Artikel bekommen ihren Gang automatisch (`AisleAssigner`): 1. gelernte Zuordnung des aktiven Markts (Handkorrektur gewinnt immer), 2. lokale Stichwortliste (605 Wörter, `AisleKeywords`/`AisleKeywordMatcher`) über die Gang-Kategorien mit einstufiger Ausweichkette, 3. Server-KI im Hintergrund (`AisleCategorizeWorker`, nur mit Netz, Ergebnis wird gelernt). Ohne aktiven Markt bleibt der Gang leer.
+- Gemessene Trefferquote der Stichwortliste ohne Server: Pflichtliste 150/150, unabhängige Stichprobe 55/60 (≈ 92 %).
+- Bekannte Grenzen (bewusst nicht behoben): zusammengesetzte Wörter mit irreführendem Kopf (`Apfelmus`, `Gemüsemais`), nachgestellte Sorten (`Joghurt Erdbeere`), seltene Wörter (`Spülmaschinentabs`, `Leinsamen`) — diese lösen das gelernte Lexikon oder die Server-KI.
+- Die fünf Gang-Abfragen im `ShoppingListViewModel` entfallen; Zuordnung liegt im Repository.
+- Details und Geräte-Prüfliste: [phase-3b](../../phasen/phase-3b-auswertung-gang-kategorien.md).
+
+## Phase 8 (Gang-Zuordnung)
+
+- Phase 8 umgesetzt (Stufe B, Gerätetests offen): Die KI-Zuordnung der Gänge lädt Artikel vor dem Schreiben neu und überschreibt keine zwischenzeitlich abgehakten, umbenannten oder zugeordneten Artikel; neue Läufe werden angehängt statt verworfen (`APPEND_OR_REPLACE`); siehe [phase-8](../../phasen/phase-8-server-haertung-und-robustheit.md).

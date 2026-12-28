@@ -5,8 +5,6 @@ import com.helga.android.data.local.AppDatabase
 import com.helga.android.data.local.dao.MonthlyBudgetDao
 import com.helga.android.data.local.dao.OffProductDao
 import com.helga.android.data.local.dao.QuickEmojiDao
-import com.helga.android.data.local.dao.ReceiptDao
-import com.helga.android.data.local.dao.ReceiptLocalFields
 import com.helga.android.data.local.dao.RecipeDao
 import com.helga.android.data.local.dao.RecipeFeedbackDao
 import com.helga.android.data.local.dao.RecipeHistoryDao
@@ -24,8 +22,6 @@ import com.helga.android.data.local.entity.WeekplanRecipeEntity
 import com.helga.android.data.preferences.AppPreferences
 import com.helga.android.data.remote.SyncApi
 import com.helga.android.data.remote.SyncApiFactory
-import com.helga.android.data.remote.dto.ReceiptDto
-import com.helga.android.data.remote.dto.ReceiptItemDto
 import com.helga.android.data.remote.dto.RecipeDto
 import com.helga.android.data.remote.dto.RecipeFeedbackDto
 import com.helga.android.data.remote.dto.SyncPullResponse
@@ -77,7 +73,6 @@ class SyncEngineTest {
     private val weekplanConstraintsDao = mockk<WeekplanConstraintsDao>(relaxed = true)
     private val recipeHistoryDao = mockk<RecipeHistoryDao>(relaxed = true)
     private val recipeFeedbackDao = mockk<RecipeFeedbackDao>(relaxed = true)
-    private val receiptDao = mockk<ReceiptDao>(relaxed = true)
     private val monthlyBudgetDao = mockk<MonthlyBudgetDao>(relaxed = true)
     private val offProductDao = mockk<OffProductDao>(relaxed = true)
     private val apiFactory = mockk<SyncApiFactory>()
@@ -100,7 +95,7 @@ class SyncEngineTest {
         engine = SyncEngine(
             database, recipeDao, syncDao, shoppingDao, storeDao, quickEmojiDao,
             weekplanDao, weekplanSettingsDao, weekplanConstraintsDao,
-            recipeHistoryDao, recipeFeedbackDao, receiptDao, monthlyBudgetDao,
+            recipeHistoryDao, recipeFeedbackDao, monthlyBudgetDao,
             offProductDao, apiFactory, preferences,
         )
     }
@@ -122,6 +117,17 @@ class SyncEngineTest {
         engine.runFullSync()
 
         coVerify(exactly = 0) { recipeDao.upsertRecipes(any()) }
+    }
+
+    @Test
+    fun `successful sync stores the wall clock time for the settings screen`() = runTest {
+        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 17L)
+        coEvery { api.push(any()) } returns SyncPullResponse(serverTs = 17L)
+
+        engine.runFullSync()
+
+        coVerify { preferences.saveLastSyncTs(17L) }
+        coVerify { preferences.saveLastSyncAt(match { it > 1_700_000_000_000L }) }
     }
 
     @Test
@@ -222,6 +228,7 @@ class SyncEngineTest {
         // ... aber der Sync-Cursor rückt nicht vor, sonst würde der nächste Versuch denselben
         // Pull-Stand nie wieder anfragen und der fehlgeschlagene Push wäre verloren.
         coVerify(exactly = 0) { preferences.saveLastSyncTs(any()) }
+        coVerify(exactly = 0) { preferences.saveLastSyncAt(any()) }
     }
 
     @Test
@@ -416,51 +423,6 @@ class SyncEngineTest {
                 val r = it.single()
                 r.isFavorite == 1 && r.personalNotes == "A\n\nB" && r.dirty == 1 && r.updatedAt > 2_000L
             })
-        }
-    }
-
-    // Abschluss-Review I3: Der Bon ist auf diesem Handy schon endgültig aufgeräumt (sync A8), eine
-    // seiner Positionen kommt später noch einmal vom Server. Sie verletzte den Fremdschlüssel, die
-    // Transaktion schlüge fehl – bei jedem weiteren Abgleich wieder.
-    @Test
-    fun `a receipt item whose receipt is gone is skipped instead of breaking the sync`() = runTest {
-        coEvery { syncDao.receiptTimestamps() } returns listOf(TimestampRow("b1", 100L))
-        coEvery { api.pull(any()) } returns SyncPullResponse(
-            serverTs = 500L,
-            receiptItems = listOf(
-                ReceiptItemDto(id = "i1", receiptId = "b1", updatedAt = 200L),
-                ReceiptItemDto(id = "i9", receiptId = "b9", updatedAt = 200L),
-            ),
-        )
-
-        engine.runFullSync()
-
-        coVerify { receiptDao.upsertItems(match { items -> items.map { it.id } == listOf("i1") }) }
-    }
-
-    @Test
-    fun `a receipt item arriving together with its receipt is kept`() = runTest {
-        coEvery { api.pull(any()) } returns SyncPullResponse(
-            serverTs = 500L,
-            receipts = listOf(ReceiptDto(id = "b2", updatedAt = 200L)),
-            receiptItems = listOf(ReceiptItemDto(id = "i2", receiptId = "b2", updatedAt = 200L)),
-        )
-
-        engine.runFullSync()
-
-        coVerify { receiptDao.upsertItems(match { items -> items.map { it.id } == listOf("i2") }) }
-    }
-
-    @Test
-    fun `a server receipt keeps the local image and source`() = runTest {
-        coEvery { syncDao.receiptTimestamps() } returns listOf(TimestampRow("b1", 100L))
-        coEvery { syncDao.receiptLocalFields(any()) } returns listOf(ReceiptLocalFields("b1", "/files/receipts/b1.jpg", "ai"))
-        coEvery { api.pull(any()) } returns SyncPullResponse(serverTs = 500L, receipts = listOf(ReceiptDto(id = "b1", updatedAt = 200L)))
-
-        engine.runFullSync()
-
-        coVerify {
-            receiptDao.upsertReceipts(match { it.single().localImageUri == "/files/receipts/b1.jpg" && it.single().source == "ai" })
         }
     }
 

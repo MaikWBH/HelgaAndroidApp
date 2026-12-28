@@ -16,7 +16,9 @@ import org.junit.Test
 class ShoppingRepositoryWearTest {
 
     private val dao = mockk<ShoppingDao>(relaxed = true)
-    private val repository = ShoppingRepository(dao, mockk(relaxed = true), mockk(relaxed = true))
+    private val repository = ShoppingRepository(
+        dao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+    )
 
     private fun item(id: String, updatedAt: Long, checked: Int = 0, deleted: Int = 0) =
         ShoppingItemEntity(id = id, listId = "L1", name = id, isChecked = checked, updatedAt = updatedAt, deleted = deleted)

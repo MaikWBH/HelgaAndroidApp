@@ -6,6 +6,7 @@ import com.helga.android.data.remote.SyncApiFactory
 import com.helga.android.data.remote.dto.AiClassifyRequest
 import com.helga.android.data.remote.dto.AiClassifyResponse
 import com.helga.android.data.sync.SyncScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,6 +72,8 @@ class RecipeClassifier internal constructor(
                     repository.upsertLocal(merged)
                     syncScheduler.triggerOneShot()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // still: Rezept ist bereits gespeichert
             }
