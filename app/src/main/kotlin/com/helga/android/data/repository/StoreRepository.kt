@@ -8,6 +8,7 @@ import com.helga.android.data.local.entity.StoreEntity
 import com.helga.android.data.model.ProductCategory
 import com.helga.android.data.util.AisleProductKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -155,7 +156,7 @@ class StoreRepository @Inject constructor(
         if (updated.isNotEmpty()) storeDao.upsertAisles(updated)
     }
 
-    suspend fun saveAisleProduct(productName: String, aisleName: String, storeId: String) {
+    private suspend fun saveAisleProduct(productName: String, aisleName: String, storeId: String) {
         val key = AisleProductKey.normalize(productName)
         val existing = storeDao.findAisleProductEntry(key, storeId)
         val ts = now()
@@ -177,8 +178,27 @@ class StoreRepository @Inject constructor(
         }
     }
 
-    suspend fun findAisleForProduct(productName: String, storeId: String): String? =
-        storeDao.findAisleForProduct(AisleProductKey.normalize(productName), storeId)
+    /**
+     * Merkt sich dauerhaft, in welchem Gang des aktiven Markts ein Produkt liegt (einkaufsliste A10). Fehlt der
+     * Gang, wird er angelegt; gibt es keinen aktiven Markt, legt die App [DEFAULT_STORE_NAME] an.
+     * @return Name des Gangs, wie er im Markt steht
+     */
+    suspend fun rememberAisle(productName: String, aisleName: String): String {
+        val name = aisleName.trim()
+        val storeId = findActiveStoreId() ?: activateDefaultStore()
+        val existing = storeDao.aislesForStore(storeId).firstOrNull { it.aisleName.equals(name, ignoreCase = true) }
+        if (existing == null) addAisle(storeId, name)
+        val stored = existing?.aisleName ?: name
+        saveAisleProduct(productName, stored, storeId)
+        return stored
+    }
+
+    private suspend fun activateDefaultStore(): String {
+        val id = observeStores().first().firstOrNull { it.name == DEFAULT_STORE_NAME }?.id
+            ?: createStore(DEFAULT_STORE_NAME)
+        setActiveStore(id)
+        return id
+    }
 
     suspend fun findActiveStoreId(): String? = storeDao.findActiveStore()?.id
 
@@ -207,4 +227,9 @@ class StoreRepository @Inject constructor(
         storeDao.staplesForList(listId)
 
     private fun now() = System.currentTimeMillis()
+
+    companion object {
+        /** Markt, den die App selbst anlegt, wenn jemand ohne Markt einen Gang zuweist. */
+        const val DEFAULT_STORE_NAME = "Mein Markt"
+    }
 }

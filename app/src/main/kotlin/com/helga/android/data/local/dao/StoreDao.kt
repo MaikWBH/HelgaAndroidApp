@@ -28,10 +28,14 @@ interface StoreDao {
     @Query("SELECT * FROM store_aisles WHERE storeId = :storeId AND deleted = 0 ORDER BY sortOrder ASC")
     suspend fun aislesForStore(storeId: String): List<StoreAisleEntity>
 
-    @Query("SELECT aisleName FROM aisle_products WHERE productName = :productName AND storeId = :storeId AND deleted = 0 LIMIT 1")
+    @Query("SELECT aisleName FROM aisle_products WHERE productName = :productName AND storeId = :storeId AND deleted = 0 ORDER BY updatedAt DESC LIMIT 1")
     suspend fun findAisleForProduct(productName: String, storeId: String): String?
 
-    @Query("SELECT * FROM aisle_products WHERE productName = :productName AND storeId = :storeId AND deleted = 0 LIMIT 1")
+    /** Gelernte Gänge des Produkts in allen Märkten, neueste zuerst. */
+    @Query("SELECT aisleName FROM aisle_products WHERE productName = :productName AND deleted = 0 ORDER BY updatedAt DESC")
+    suspend fun learnedAisles(productName: String): List<String>
+
+    @Query("SELECT * FROM aisle_products WHERE productName = :productName AND storeId = :storeId AND deleted = 0 ORDER BY updatedAt DESC LIMIT 1")
     suspend fun findAisleProductEntry(productName: String, storeId: String): AisleProductEntity?
 
     @Query("SELECT * FROM shopping_list_staples WHERE listId = :listId AND deleted = 0 ORDER BY sortOrder ASC")

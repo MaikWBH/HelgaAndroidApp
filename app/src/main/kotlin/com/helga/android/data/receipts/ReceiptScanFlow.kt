@@ -39,8 +39,9 @@ class ReceiptScanFlow<B>(
             scanOnServer(ScanRequest(receiptId, file, shoppingListId, now))
         } catch (_: IOException) {
             return offline(receiptId, file, bitmap, shoppingListId, now)
-        } catch (_: HttpException) {
-            return offline(receiptId, file, bitmap, shoppingListId, now)
+        } catch (e: HttpException) {
+            val reason = if (e.code() == 404) ReceiptParseStatus.SERVER_OUTDATED else "none"
+            return offline(receiptId, file, bitmap, shoppingListId, now, reason)
         } catch (_: IllegalArgumentException) { // Server nicht konfiguriert (ApiProvider.api())
             return offline(receiptId, file, bitmap, shoppingListId, now)
         }
@@ -65,10 +66,11 @@ class ReceiptScanFlow<B>(
 
     private suspend fun offline(
         receiptId: String, file: File, bitmap: B, shoppingListId: String, now: Long,
+        parseStatus: String = "none",
     ): ReceiptScanOutcome {
         val (receipt, items) = provisional(receiptId, bitmap, shoppingListId, now)
         saveLocal(
-            receipt.copy(localImageUri = file.absolutePath, pendingUpload = 1, parseStatus = "none", dirty = 0),
+            receipt.copy(localImageUri = file.absolutePath, pendingUpload = 1, parseStatus = parseStatus, dirty = 0),
             items,
         )
         return ReceiptScanOutcome.Provisional(receiptId, queuedOnServer = false)

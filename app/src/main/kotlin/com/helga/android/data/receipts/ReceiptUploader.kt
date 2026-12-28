@@ -54,6 +54,8 @@ class ReceiptUploader @Inject constructor(
                 if (e.code() == 413) {
                     rejectUpload(receipt) // Foto zu groß: nicht endlos wiederholen (Phase 8, B2-P3)
                     done++
+                } else if (e.code() == 404 && receipt.status == "provisional") {
+                    markServerOutdated(receipt)
                 } else if (e.code() >= 500) {
                     retry = true
                 }
@@ -109,9 +111,15 @@ class ReceiptUploader @Inject constructor(
         return true
     }
 
+    /** Foto bleibt in der Warteschlange: Der nächste Abgleich nach dem Server-Update holt die Auswertung nach. */
+    private suspend fun markServerOutdated(receipt: ReceiptEntity) {
+        val current = receiptDao.findById(receipt.id) ?: receipt
+        receiptDao.upsertReceipt(current.copy(parseStatus = ReceiptParseStatus.SERVER_OUTDATED))
+    }
+
     private suspend fun rejectUpload(receipt: ReceiptEntity) {
         val current = receiptDao.findById(receipt.id) ?: receipt
-        receiptDao.upsertReceipt(current.copy(pendingUpload = 0, parseStatus = "rejected", localImageUri = ""))
+        receiptDao.upsertReceipt(current.copy(pendingUpload = 0, parseStatus = ReceiptParseStatus.REJECTED, localImageUri = ""))
         imageStore.delete(receipt.localImageUri)
     }
 

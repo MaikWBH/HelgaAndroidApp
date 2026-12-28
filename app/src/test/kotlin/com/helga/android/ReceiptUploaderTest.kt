@@ -3,6 +3,7 @@ package com.helga.android
 import com.helga.android.data.local.dao.ReceiptDao
 import com.helga.android.data.local.entity.ReceiptEntity
 import com.helga.android.data.receipts.ReceiptImageStore
+import com.helga.android.data.receipts.ReceiptParseStatus
 import com.helga.android.data.receipts.ReceiptUploader
 import com.helga.android.data.remote.ApiProvider
 import com.helga.android.data.remote.SyncApi
@@ -143,5 +144,25 @@ class ReceiptUploaderTest {
         assertEquals(false, result.retry)
         coVerify { dao.upsertReceipt(match { it.id == "p" && it.pendingUpload == 0 && it.parseStatus == "rejected" }) }
         coVerify { store.downscaleInPlace(file) }
+    }
+
+    @Test
+    fun `server without scan endpoint is named and the photo waits for the update`() = runTest {
+        val file = tmp.newFile("old.jpg")
+        coEvery { dao.pendingUploads() } returns listOf(receipt("p", "provisional", file))
+        coEvery { dao.itemsForReceipt("p") } returns emptyList()
+        coEvery { api.scanReceipt(any(), any(), any(), any(), any()) } throws
+            HttpException(Response.error<Any>(404, "{}".toResponseBody()))
+
+        val result = uploader.uploadPending()
+
+        assertEquals(0, result.done); assertEquals(false, result.retry)
+        coVerify {
+            dao.upsertReceipt(match {
+                it.parseStatus == ReceiptParseStatus.SERVER_OUTDATED && it.pendingUpload == 1 &&
+                    it.localImageUri == file.absolutePath
+            })
+        }
+        coVerify(exactly = 0) { store.delete(any()) }
     }
 }

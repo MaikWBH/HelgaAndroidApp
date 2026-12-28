@@ -38,6 +38,7 @@ class ShoppingAisleAssignmentTest {
             StoreAisleEntity(id = "2", storeId = "M", aisleName = "Kühlregal", sortOrder = 1, categoryKey = "milch_eier"),
         )
         coEvery { storeDao.findAisleForProduct(any(), any()) } returns null
+        coEvery { storeDao.learnedAisles(any()) } returns emptyList()
         coEvery { storeRepository.findActiveStoreId() } returns "M"
         repository = ShoppingRepository(
             shoppingDao = shoppingDao,

@@ -135,6 +135,13 @@ Aufwand: S (< 1 h) · M (halber Tag) · L (mehrere Tage)
   `SettingsPlanDaysDropdown`-Muster.
 
 _Weitere Aufgaben nach dem Interview._
+- [x] **A5** — Ehrlicher Auswertungsstatus am Bon (umgesetzt 2026-12-28, Befund des Nutzers: „vorläufig“
+      blieb für immer stehen): Der Hinweis nennt den Grund (`receiptBanner`): wartet auf den Upload,
+      Server zu alt (404 am Scan-Endpunkt, `server_outdated`; das Foto wartet), wird ausgewertet,
+      fehlgeschlagen, abgelehnt oder Foto fehlt. „Neu auslesen“ steht direkt am Hinweis, aussichtslose
+      Bons lassen sich von Hand bearbeiten. Der Bon-Leser auf dem Handy erkennt auch Name und Preis auf
+      getrennten Zeilen. Tests: `ReceiptBannerTest`, `ReceiptUploaderTest`, `ReceiptScanFlowTest` · M ·
+      Impact hoch. **Gerätetest steht aus.**
 
 ## Entscheidungen
 

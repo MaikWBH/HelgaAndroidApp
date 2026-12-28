@@ -42,10 +42,10 @@ Ein Bereich, der zu groß wird, darf aufgeteilt werden — dann neuen Ordner nac
 
 | # | Bereich | Plan | Interview | Aufgaben | Priorität |
 |---|---------|------|-----------|----------|-----------|
-| 1 | Einkaufsliste | [einkaufsliste](einkaufsliste/plan.md) | erledigt | 0 offen (8 erledigt) | ⭐⭐⭐ |
+| 1 | Einkaufsliste | [einkaufsliste](einkaufsliste/plan.md) | erledigt | 0 offen (10 erledigt) | ⭐⭐⭐ |
 | 2 | Rezepte | [rezepte](rezepte/plan.md) | erledigt | 0 offen (17 erledigt) | ⭐⭐⭐ |
 | 3 | Wochenplan | [wochenplan](wochenplan/plan.md) | erledigt | 0 offen (18 erledigt) | ⭐⭐⭐ |
-| 4 | Bons & Kosten | [bons-kosten](bons-kosten/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
+| 4 | Bons & Kosten | [bons-kosten](bons-kosten/plan.md) | erledigt | 0 offen (5 erledigt) | ⭐⭐ |
 | 5 | KI | [ki](ki/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
 | 6 | Nährwerte & Allergene | [naehrwerte](naehrwerte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐⭐ |
 | 7 | Märkte & Gänge | [maerkte](maerkte/plan.md) | erledigt | 0 offen (4 erledigt) | ⭐ |

@@ -224,6 +224,14 @@ Freitext. Umsetzungsplan:
       Spracheingabe (A8); Teilen zeigt stattdessen eine Vorschau. `ShoppingRepository.deleteCheckedItems`
       liefert dafür künftig die gelöschten IDs · S · Impact mittel. Umsetzungsplan:
       [../rezepte/A13-zuletzt-gekocht-foto-import-rueckgaengig.md](../rezepte/A13-zuletzt-gekocht-foto-import-rueckgaengig.md), Task 6.
+- [x] **A10** — Eigene Gänge direkt beim Zuweisen anlegen, Zuordnung dauerhaft merken (umgesetzt
+      2026-12-28, Wunsch des Nutzers): Der Gang-Dialog hat ein Feld „Neuer Gang“. Ein zugewiesener Gang
+      gilt ab dann für das Produkt (`StoreRepository.rememberAisle`), auch Wochen später, auf allen
+      Handys und unabhängig von Schreibweise und Menge („2 Milch“, „Milch 3,5%“). Ohne aktiven Markt
+      legt die App „Mein Markt“ an. Behoben: Umbenennen und Zuweisen im Bearbeiten-Dialog
+      überschrieben sich gegenseitig; bei zwei Einträgen von zwei Handys gewinnt der neuere; ein
+      gelöschter Gang wird nicht mehr zugewiesen. Tests: `AisleMemoryTest` · M · Impact hoch.
+      **Gerätetest steht aus.**
 
 ## Entscheidungen
 
@@ -238,6 +246,7 @@ Freitext. Umsetzungsplan:
 | 2026-12-09 | Gesprochene Artikel landen direkt in der Liste, mit „Rückgängig“ | Frage 20 in plattform: Gesprochenes ist kurz und gezielt, eine Vorschau wäre ein Tipp zu viel |
 | 2026-12-09 | Ein gemeinsamer Freitext-Zerleger für Sprache, Teilen und Widget | Gleiche Regeln überall (Trennung an Komma, Zeilen, „und“; Zahlwörter → Menge), nur einmal zu testen |
 | 2026-12-11 | Rückgängig nach „Artikel löschen“ und „Erledigte löschen“; zurück kommen nur Artikel, die noch als gelöscht da sind | Idee 12 (gewählt am 2026-12-11); gleiches Muster wie „Rückgängig“ nach der Spracheingabe (A8); ein anderes Gerät kann den Artikel inzwischen wiederhergestellt haben |
+| 2026-12-28 | Gelerntes aus einem anderen Markt gilt, wenn der aktive Markt einen Gang gleichen Namens hat; eigene Zuordnung schlägt immer die eingebaute Stichwortliste | Ohne Rückfrage: Der Nutzer will ein Produkt nur einmal zuweisen |
 
 ---
 

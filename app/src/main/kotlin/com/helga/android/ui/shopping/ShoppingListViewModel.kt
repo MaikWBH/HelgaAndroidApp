@@ -54,6 +54,9 @@ sealed interface ShoppingMessage {
 
     /** [count] Artikel gelöscht ([name] bei einem einzelnen); [ids] für „Rückgängig“. */
     data class ItemsDeleted(val count: Int, val name: String?, val ids: List<String>) : ShoppingMessage
+
+    /** [name] kommt ab jetzt von selbst in den Gang [aisle]. */
+    data class AisleRemembered(val name: String, val aisle: String) : ShoppingMessage
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -351,15 +354,12 @@ class ShoppingListViewModel @Inject constructor(
 
     /** Legt die Einträge an (Gang wie bei [addItem]) und stößt einmal den Sync an; liefert die neuen IDs. */
     private suspend fun addEntries(listId: String, entries: List<ShoppingEntry>): List<String> {
-        val storeId = activeStore.value?.id
         val ids = entries.map { entry ->
-            val aisle = storeId?.let { storeRepository.findAisleForProduct(entry.name, it) } ?: ""
             repository.addItem(
                 listId = listId,
                 name = entry.name,
                 quantity = entry.quantity,
                 unit = entry.unit,
-                aisle = aisle,
             )
         }
         if (ids.isNotEmpty()) syncScheduler.triggerOneShot()
@@ -389,14 +389,12 @@ class ShoppingListViewModel @Inject constructor(
         }
     }
 
+    /** Legt den Artikel in einen (auch neuen) Gang; das Produkt merkt sich ihn dauerhaft. */
     fun assignAisle(item: ShoppingItemEntity, aisleName: String) {
         viewModelScope.launch {
-            repository.updateItemAisle(item, aisleName)
-            val storeId = activeStore.value?.id
-            if (storeId != null) {
-                storeRepository.saveAisleProduct(item.name, aisleName, storeId)
-            }
+            val aisle = repository.assignAisle(item.id, aisleName) ?: return@launch
             syncScheduler.triggerOneShot()
+            _messages.send(ShoppingMessage.AisleRemembered(item.name, aisle))
         }
     }
 
@@ -455,9 +453,9 @@ class ShoppingListViewModel @Inject constructor(
         }
     }
 
-    fun updateItem(id: String, quantity: Double, unit: String, name: String) {
+    fun updateItem(id: String, quantity: Double, unit: String, name: String, aisle: String) {
         viewModelScope.launch {
-            repository.updateItem(id = id, quantity = quantity, unit = unit, name = name)
+            repository.updateItem(id = id, quantity = quantity, unit = unit, name = name, aisle = aisle)
             syncScheduler.triggerOneShot()
         }
     }

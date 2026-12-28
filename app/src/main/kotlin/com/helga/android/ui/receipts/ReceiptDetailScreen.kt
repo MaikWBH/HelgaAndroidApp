@@ -1,5 +1,6 @@
 package com.helga.android.ui.receipts
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,7 +132,7 @@ fun ReceiptDetailScreen(
                             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.receipt_detail_menu))
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            if (receipt.status != "provisional") {
+                            if (receipt.status != "provisional" || receiptBanner(receipt)?.editable == true) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.receipt_detail_edit)) },
                                     onClick = { menuExpanded = false; onReview(receipt.id) },
@@ -217,9 +218,8 @@ private fun StatusBanner(
     onReview: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val provisional = receipt.status == "provisional"
-    val needsReview = receipt.status == "review"
-    if (!provisional && !needsReview && reparseState is ReparseState.Idle) return
+    val banner = receiptBanner(receipt)
+    if (banner == null && reparseState is ReparseState.Idle) return
 
     Column(
         modifier = Modifier
@@ -227,8 +227,8 @@ private fun StatusBanner(
             .padding(16.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(
-                if (provisional) MaterialTheme.colorScheme.tertiaryContainer
-                else MaterialTheme.colorScheme.primaryContainer
+                if (banner == null || banner == ReceiptBanner.REVIEW) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.tertiaryContainer
             )
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -243,12 +243,7 @@ private fun StatusBanner(
                 Text(reparseState.message.asString(), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
             }
-            provisional -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CloudOff, contentDescription = null)
-                Spacer(Modifier.width(12.dp))
-                Text(stringResource(R.string.receipt_detail_banner_provisional), style = MaterialTheme.typography.bodyMedium)
-            }
-            needsReview -> {
+            banner == ReceiptBanner.REVIEW -> {
                 Text(
                     stringResource(R.string.receipt_detail_banner_review),
                     style = MaterialTheme.typography.titleSmall,
@@ -256,8 +251,34 @@ private fun StatusBanner(
                 )
                 Button(onClick = onReview) { Text(stringResource(R.string.receipt_detail_review_now)) }
             }
+            banner != null -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CloudOff, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(bannerText(banner)), style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (receipt.imagePath.isNotBlank()) {
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.receipt_detail_reparse)) }
+                    }
+                    if (banner.editable) {
+                        TextButton(onClick = onReview) { Text(stringResource(R.string.receipt_detail_edit)) }
+                    }
+                }
+            }
         }
     }
+}
+
+@StringRes
+private fun bannerText(banner: ReceiptBanner): Int = when (banner) {
+    ReceiptBanner.WAITING_FOR_UPLOAD -> R.string.receipt_detail_banner_waiting
+    ReceiptBanner.SERVER_OUTDATED -> R.string.receipt_detail_banner_server_outdated
+    ReceiptBanner.PROCESSING -> R.string.receipt_detail_banner_processing
+    ReceiptBanner.FAILED -> R.string.receipt_detail_banner_failed
+    ReceiptBanner.REJECTED -> R.string.receipt_detail_banner_rejected
+    ReceiptBanner.PHOTO_MISSING -> R.string.receipt_detail_banner_photo_missing
+    ReceiptBanner.REVIEW -> R.string.receipt_detail_banner_review
 }
 
 /** Lokale Datei, sonst Server-Bild; ohne beides kein Foto (kein Platzhalter). */

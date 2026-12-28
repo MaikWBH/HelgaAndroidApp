@@ -79,6 +79,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -213,6 +214,14 @@ fun ShoppingListScreen(
                         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(message.ids)
                     }
                 }
+                is ShoppingMessage.AisleRemembered -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.shopping_aisle_remembered, message.name, message.aisle),
+                        )
+                    }
+                }
             }
         }
     }
@@ -316,8 +325,7 @@ fun ShoppingListScreen(
             aisles = storeAisles,
             onDismiss = { editItem = null },
             onSave = { quantity, unit, name, newAisle ->
-                viewModel.updateItem(item.id, quantity, unit, name)
-                if (newAisle != item.aisle) viewModel.assignAisle(item, newAisle)
+                viewModel.updateItem(item.id, quantity, unit, name, newAisle)
                 editItem = null
             },
         )
@@ -637,7 +645,7 @@ fun ShoppingListScreen(
                                     items(unchecked, key = { it.id }) { item ->
                                         SwipeableShoppingItem(
                                             item = item,
-                                            showAisleButton = item.aisle.isBlank() && storeAisles.isNotEmpty(),
+                                            showAisleButton = item.aisle.isBlank(),
                                             onToggle = { viewModel.toggleChecked(item) },
                                             onDelete = { viewModel.deleteItem(item) },
                                             onAssignAisle = { aislePickerItem = item },
@@ -682,7 +690,7 @@ fun ShoppingListScreen(
                                     items(items, key = { it.id }) { item ->
                                         SwipeableShoppingItem(
                                             item = item,
-                                            showAisleButton = item.aisle.isBlank() && storeAisles.isNotEmpty(),
+                                            showAisleButton = item.aisle.isBlank(),
                                             onToggle = { viewModel.toggleChecked(item) },
                                             onDelete = { viewModel.deleteItem(item) },
                                             onAssignAisle = { aislePickerItem = item },
@@ -1014,31 +1022,29 @@ private fun EditItemDialog(
                     label = { Text(stringResource(R.string.recipe_form_unit)) },
                     singleLine = true,
                 )
-                if (aisles.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button, onClick = { showAislePicker = true }),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.shopping_item_aisle),
-                            style = MaterialTheme.typography.bodyMedium,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = { showAislePicker = true }),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.shopping_item_aisle),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = aisle.ifBlank { stringResource(R.string.shopping_no_aisle) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { showAislePicker = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.LocalOffer,
+                            contentDescription = stringResource(R.string.shopping_assign_aisle),
+                            tint = MaterialTheme.colorScheme.primary,
                         )
-                        Text(
-                            text = aisle.ifBlank { stringResource(R.string.shopping_no_aisle) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = { showAislePicker = true }) {
-                            Icon(
-                                imageVector = Icons.Filled.LocalOffer,
-                                contentDescription = stringResource(R.string.shopping_assign_aisle),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
                     }
                 }
             }
@@ -1075,23 +1081,54 @@ private fun AisleHeader(aisle: String) {
     }
 }
 
+/** Gang wählen oder über das Textfeld einen eigenen anlegen; [onPick] bekommt auch neue Namen. */
 @Composable
 private fun AislePickerDialog(
     aisles: List<StoreAisleEntity>,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
+    var newName by rememberSaveable { mutableStateOf("") }
+    val create = { if (newName.isNotBlank()) onPick(newName.trim()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.shopping_assign_aisle)) },
         text = {
-            LazyColumn {
-                items(aisles, key = { it.id }) { aisle ->
-                    TextButton(
-                        onClick = { onPick(aisle.aisleName) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(aisle.aisleName)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.shopping_aisle_picker_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text(stringResource(R.string.shopping_aisle_new)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { create() }),
+                    trailingIcon = {
+                        IconButton(onClick = create, enabled = newName.isNotBlank()) {
+                            Icon(
+                                Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.shopping_aisle_create),
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                // Begrenzt, damit Textfeld und Knöpfe auch bei vielen Gängen sichtbar bleiben
+                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                    items(aisles, key = { it.id }) { aisle ->
+                        TextButton(
+                            onClick = { onPick(aisle.aisleName) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(aisle.aisleName)
+                        }
                     }
                 }
             }

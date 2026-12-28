@@ -191,17 +191,37 @@ class ShoppingRepository @Inject constructor(
         }
     }
 
-    suspend fun updateItemAisle(item: ShoppingItemEntity, aisle: String) {
-        shoppingDao.upsertItem(item.copy(aisle = aisle, updatedAt = System.currentTimeMillis(), dirty = 1))
+    /**
+     * Legt den Artikel in einen Gang und merkt sich das für das Produkt: Beim nächsten Mal kommt es von selbst
+     * dorthin (einkaufsliste A10). Ein neuer Gangname legt den Gang an.
+     * @return Name des Gangs; `null` bei leerem Namen oder wenn der Artikel fehlt
+     */
+    suspend fun assignAisle(itemId: String, aisleName: String): String? {
+        if (aisleName.isBlank()) return null
+        val name = shoppingDao.findItemById(itemId)?.name ?: return null
+        val aisle = storeRepository.rememberAisle(name, aisleName)
+        val current = shoppingDao.findItemById(itemId) ?: return null
+        shoppingDao.upsertItem(current.copy(aisle = aisle, updatedAt = System.currentTimeMillis(), dirty = 1))
+        return aisle
     }
 
-    suspend fun updateItem(id: String, quantity: Double, unit: String, name: String) {
+    /**
+     * Speichert den Bearbeiten-Dialog. Ein geänderter [aisle] wird für den neuen Namen gemerkt; ein umbenannter
+     * Artikel ohne Gang bekommt den, den das Produkt schon hat.
+     */
+    suspend fun updateItem(id: String, quantity: Double, unit: String, name: String, aisle: String) {
         val existing = shoppingDao.findItemById(id) ?: return
+        val newAisle = when {
+            aisle.isNotBlank() && aisle != existing.aisle -> storeRepository.rememberAisle(name, aisle)
+            existing.aisle.isBlank() && name.trim() != existing.name -> resolveAisle(name)
+            else -> existing.aisle
+        }
         shoppingDao.upsertItem(
             existing.copy(
                 quantity = quantity,
                 unit = unit.trim(),
                 name = name.trim(),
+                aisle = newAisle,
                 updatedAt = System.currentTimeMillis(),
                 dirty = 1,
             )

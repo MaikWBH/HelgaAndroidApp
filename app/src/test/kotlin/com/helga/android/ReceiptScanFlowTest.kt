@@ -2,6 +2,7 @@ package com.helga.android
 
 import com.helga.android.data.local.entity.ReceiptEntity
 import com.helga.android.data.local.entity.ReceiptItemEntity
+import com.helga.android.data.receipts.ReceiptParseStatus
 import com.helga.android.data.receipts.ReceiptScanFlow
 import com.helga.android.data.receipts.ReceiptScanOutcome
 import com.helga.android.data.remote.dto.ReceiptRemoteDto
@@ -102,11 +103,21 @@ class ReceiptScanFlowTest {
     }
 
     @Test
-    fun `http error counts like offline`() = runTest {
+    fun `server without scan endpoint keeps the photo and names the reason`() = runTest {
         val notFound = HttpException(Response.error<Any>(404, "".toResponseBody(null)))
         val outcome = flow { throw notFound }.run("r1", file, Unit, "")
         assertEquals(ReceiptScanOutcome.Provisional("r1", queuedOnServer = false), outcome)
         assertEquals(1, savedReceipt?.pendingUpload)
+        assertEquals(ReceiptParseStatus.SERVER_OUTDATED, savedReceipt?.parseStatus)
+    }
+
+    @Test
+    fun `other http errors count like offline`() = runTest {
+        val broken = HttpException(Response.error<Any>(502, "".toResponseBody(null)))
+        val outcome = flow { throw broken }.run("r1", file, Unit, "")
+        assertEquals(ReceiptScanOutcome.Provisional("r1", queuedOnServer = false), outcome)
+        assertEquals(1, savedReceipt?.pendingUpload)
+        assertEquals("none", savedReceipt?.parseStatus)
     }
 
     @Test

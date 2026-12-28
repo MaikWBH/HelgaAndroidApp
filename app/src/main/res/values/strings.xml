@@ -277,6 +277,10 @@
     <string name="shopping_add_hint">Artikel hinzufügen…</string>
     <string name="shopping_delete_checked">Erledigte löschen</string>
     <string name="shopping_no_aisle">Ohne Gang</string>
+    <string name="shopping_aisle_new">Neuer Gang</string>
+    <string name="shopping_aisle_create">Gang anlegen und zuweisen</string>
+    <string name="shopping_aisle_picker_hint">Die App merkt sich den Gang für dieses Produkt.</string>
+    <string name="shopping_aisle_remembered">Gemerkt: %1$s → %2$s</string>
     <string name="shopping_assign_aisle">Gang zuweisen</string>
     <string name="shopping_item_aisle">Gang</string>
     <string name="shopping_staples">Vorratsstapel</string>
@@ -761,7 +765,12 @@
     <string name="receipt_list_older_hint">Auf dem Handy liegen nur die Bons der letzten Monate. Ältere werden für einen Tag nachgeladen.</string>
     <string name="receipt_list_older_failed">Ältere Bons konnten nicht geladen werden. Server erreichbar?</string>
     <!-- Phase 3a: Bon-Detail -->
-    <string name="receipt_detail_banner_provisional">Vorläufige Werte vom Handy. Die genaue Auswertung folgt automatisch.</string>
+    <string name="receipt_detail_banner_waiting">Vorläufige Werte vom Handy. Das Foto wird hochgeladen, sobald der Server erreichbar ist.</string>
+    <string name="receipt_detail_banner_server_outdated">Vorläufige Werte vom Handy. Der Server kann noch keine Bons auslesen – bitte den Server aktualisieren. Danach folgt die Auswertung von selbst.</string>
+    <string name="receipt_detail_banner_processing">Vorläufige Werte vom Handy. Das Foto liegt auf dem Server und wird noch ausgewertet.</string>
+    <string name="receipt_detail_banner_failed">Der Server konnte den Bon nicht auslesen. Versuche es noch einmal oder berichtige die Werte von Hand.</string>
+    <string name="receipt_detail_banner_rejected">Der Server hat den Bon abgelehnt. Du kannst die Werte von Hand berichtigen.</string>
+    <string name="receipt_detail_banner_photo_missing">Vorläufige Werte vom Handy. Das Foto fehlt, deshalb folgt keine Auswertung. Bitte von Hand prüfen.</string>
     <string name="receipt_detail_banner_review">Bitte prüfen</string>
     <string name="receipt_detail_review_now">Jetzt prüfen</string>
     <string name="receipt_detail_menu">Weitere Optionen</string>

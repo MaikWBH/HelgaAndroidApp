@@ -39,10 +39,18 @@ class AisleAssigner @Inject constructor(
         return aisles.firstOrNull { it.categoryKey == fallback.key }?.aisleName.orEmpty()
     }
 
-    /** Lokale Zuordnung ohne Netz: Gelerntes, dann Stichwort. Ohne aktiven Markt (`storeId == null`) → `""`. */
+    /**
+     * Lokale Zuordnung ohne Netz: im aktiven Markt Gelerntes, dann in einem anderen Markt Gelerntes, dann
+     * Stichwort. Gelerntes zählt nur, solange der aktive Markt einen Gang dieses Namens hat.
+     * Ohne aktiven Markt (`storeId == null`) → `""`.
+     */
     suspend fun resolveLocal(productName: String, storeId: String?): String {
         if (storeId == null) return ""
-        storeDao.findAisleForProduct(AisleProductKey.normalize(productName), storeId)?.let { return it }
+        val key = AisleProductKey.normalize(productName)
+        val aisleNames = storeDao.aislesForStore(storeId).map { it.aisleName }
+        val learned = listOfNotNull(storeDao.findAisleForProduct(key, storeId)) + storeDao.learnedAisles(key)
+        learned.firstNotNullOfOrNull { name -> aisleNames.firstOrNull { it.equals(name, ignoreCase = true) } }
+            ?.let { return it }
         return aisleForCategory(storeId, AisleKeywordMatcher.categoryFor(productName))
     }
 
