@@ -39,6 +39,7 @@ class ShoppingAisleAssignmentTest {
         )
         coEvery { storeDao.findAisleForProduct(any(), any()) } returns null
         coEvery { storeDao.learnedAisles(any()) } returns emptyList()
+        coEvery { storeDao.allAisleProducts() } returns emptyList()
         coEvery { storeRepository.findActiveStoreId() } returns "M"
         repository = ShoppingRepository(
             shoppingDao = shoppingDao,

@@ -212,9 +212,10 @@ private fun AiPreviewContent(
                         )
                     }
                     HorizontalDivider()
-                    if (recipe.totalTime.isNotBlank()) {
+                    val total = formatRecipeDuration(recipe.totalTime)
+                    if (total.isNotBlank()) {
                         Text(
-                            text = "${stringResource(R.string.recipe_detail_total_time)}: ${formatRecipeDuration(recipe.totalTime)}",
+                            text = "${stringResource(R.string.recipe_detail_total_time)}: $total",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }

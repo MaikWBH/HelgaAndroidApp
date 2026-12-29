@@ -731,7 +731,9 @@ private fun SwipeableShoppingItem(
     val haptics = LocalHapticFeedback.current
     val offsetX = remember { Animatable(0f) }
     var rowWidthPx by remember { mutableFloatStateOf(0f) }
-    var dismissed by rememberSaveable { mutableStateOf(false) }
+    // Bewusst nicht „saveable": Die Lazy-Liste merkt sich solchen Zustand je Artikel, ein per „Rückgängig"
+    // wiederhergestellter Artikel käme sonst als gelöscht zurück und würde sofort erneut gelöscht.
+    var dismissed by remember { mutableStateOf(false) }
 
     // Aktion löst erst ab 35 % der Zeilenbreite aus – versehentliches Antippen wird so vermieden
     val threshold = rowWidthPx * 0.35f

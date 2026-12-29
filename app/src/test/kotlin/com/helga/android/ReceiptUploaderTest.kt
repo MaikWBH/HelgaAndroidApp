@@ -14,6 +14,8 @@ import com.squareup.moshi.Moshi
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -50,6 +52,25 @@ class ReceiptUploaderTest {
         parsed = parsed,
         receipt = ReceiptRemoteDto(id = "p", storeName = "REWE", imagePath = "receipt_p.jpg", status = if (parsed) "review" else "provisional"),
     )
+
+    @Test
+    fun `two workers at the same time send a receipt only once`() = runTest {
+        val file = tmp.newFile("z.jpg")
+        var queued = listOf(receipt("p", "provisional", file))
+        coEvery { dao.pendingUploads() } answers { queued }
+        coEvery { dao.itemsForReceipt("p") } returns emptyList()
+        coEvery { api.scanReceipt(any(), any(), any(), any(), any()) } coAnswers {
+            delay(1_000)
+            queued = emptyList()
+            scanResponse(true)
+        }
+
+        val first = async { uploader.uploadPending() }
+        val second = async { uploader.uploadPending() }
+
+        assertEquals(1, first.await().done + second.await().done)
+        coVerify(exactly = 1) { api.scanReceipt(any(), any(), any(), any(), any()) }
+    }
 
     @Test
     fun `provisional receipt with parsed answer is replaced by the server receipt`() = runTest {

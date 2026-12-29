@@ -53,8 +53,9 @@ internal fun ImportPreview(
                 if (recipe.instructions.isNotEmpty()) {
                     MetaChip(stringResource(R.string.import_url_steps, recipe.instructions.size))
                 }
-                if (recipe.totalTime.isNotBlank()) {
-                    MetaChip(recipe.totalTime)
+                val total = formatRecipeDuration(recipe.totalTime)
+                if (total.isNotBlank()) {
+                    MetaChip(total)
                 }
             }
 

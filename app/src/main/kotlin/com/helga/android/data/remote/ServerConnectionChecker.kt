@@ -18,7 +18,7 @@ sealed interface ConnectionResult {
 }
 
 /**
- * Prüft Server-URL und API-Key per Healthcheck. Bei Erfolg werden Verbindung gespeichert,
+ * Prüft Server-URL (Healthcheck) und API-Key (leerer Abruf). Bei Erfolg werden Verbindung gespeichert,
  * der periodische Sync geplant und ein Sofort-Sync gestartet.
  */
 @Singleton
@@ -28,7 +28,10 @@ class ServerConnectionChecker @Inject constructor(
     private val syncScheduler: SyncScheduler,
 ) {
     suspend fun test(url: String, key: String): ConnectionResult = try {
-        apiProvider.apiForOnboarding(url, key).health()
+        val api = apiProvider.apiForOnboarding(url, key)
+        api.health()
+        // /api/health braucht keinen Key: Erst ein geschützter Aufruf prüft ihn. Dieser Cursor liefert nichts.
+        api.pull(Long.MAX_VALUE)
         preferences.saveConnection(url, key)
         syncScheduler.schedulePeriodic()
         syncScheduler.triggerNow()

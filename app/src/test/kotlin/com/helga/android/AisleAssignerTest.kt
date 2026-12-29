@@ -44,6 +44,7 @@ class AisleAssignerTest {
         )
         coEvery { storeDao.findAisleForProduct(any(), any()) } returns null
         coEvery { storeDao.learnedAisles(any()) } returns emptyList()
+        coEvery { storeDao.allAisleProducts() } returns emptyList()
         coEvery { storeDao.findAisleForProduct("hafermilch", "M") } returns "Getränke"
         coEvery { storeDao.findAisleForProduct("tofu", "M") } returns "Kühlregal"
         coEvery { storeDao.findActiveStore() } returns StoreEntity(id = "M", name = "Markt", isActive = 1)

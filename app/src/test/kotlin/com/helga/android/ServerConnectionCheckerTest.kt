@@ -32,6 +32,7 @@ class ServerConnectionCheckerTest {
     @Test
     fun erfolg_speichert_verbindung_und_startet_sync() = runTest {
         coEvery { api.health() } returns mockk<HealthResponse>(relaxed = true)
+        coEvery { api.pull(any()) } returns mockk(relaxed = true)
 
         val result = checker.test("http://h:8000", "key")
 
@@ -51,6 +52,18 @@ class ServerConnectionCheckerTest {
         assertEquals(ConnectionResult.HttpError(401, "Ungültiger Key"), result)
         coVerify(exactly = 0) { preferences.saveConnection(any(), any()) }
         verify(exactly = 0) { scheduler.triggerOneShot() }
+    }
+
+    @Test
+    fun falscher_key_faellt_trotz_gesundem_server_auf() = runTest {
+        val body = """{"detail":"Ungültiger API-Key"}""".toResponseBody("application/json".toMediaType())
+        coEvery { api.health() } returns mockk<HealthResponse>(relaxed = true)
+        coEvery { api.pull(any()) } throws HttpException(Response.error<Any>(401, body))
+
+        val result = checker.test("http://h:8000", "bad")
+
+        assertEquals(ConnectionResult.HttpError(401, "Ungültiger API-Key"), result)
+        coVerify(exactly = 0) { preferences.saveConnection(any(), any()) }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.helga.android.ui.ai
 
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.helga.android.ui.recipes.formatRecipeDuration
 import com.helga.android.ui.common.asString
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -387,15 +388,18 @@ private fun AiPreviewContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    val prep = formatRecipeDuration(recipe.prepTime)
+                    val cook = formatRecipeDuration(recipe.cookTime)
+                    val total = formatRecipeDuration(recipe.totalTime)
                     val timeItems = buildList {
-                        if (recipe.prepTime.isNotBlank()) add("Vorbereitung: ${recipe.prepTime}")
-                        if (recipe.cookTime.isNotBlank()) add("Kochen: ${recipe.cookTime}")
-                        if (recipe.totalTime.isNotBlank()) add("Gesamt: ${recipe.totalTime}")
+                        if (prep.isNotBlank()) add("Vorbereitung: $prep")
+                        if (cook.isNotBlank()) add("Kochen: $cook")
+                        if (total.isNotBlank()) add("Gesamt: $total")
                         if (recipe.recipeYield.isNotBlank()) add("Portionen: ${recipe.recipeYield}")
                     }
                     if (timeItems.isNotEmpty()) {
                         HorizontalDivider()
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             timeItems.forEach { item ->
                                 Text(
                                     text = item,

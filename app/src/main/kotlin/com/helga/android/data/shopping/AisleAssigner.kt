@@ -49,10 +49,22 @@ class AisleAssigner @Inject constructor(
         val key = AisleProductKey.normalize(productName)
         val aisleNames = storeDao.aislesForStore(storeId).map { it.aisleName }
         val learned = listOfNotNull(storeDao.findAisleForProduct(key, storeId)) + storeDao.learnedAisles(key)
-        learned.firstNotNullOfOrNull { name -> aisleNames.firstOrNull { it.equals(name, ignoreCase = true) } }
-            ?.let { return it }
+        fun inStore(names: List<String>) =
+            names.firstNotNullOfOrNull { name -> aisleNames.firstOrNull { it.equals(name, ignoreCase = true) } }
+        inStore(learned)?.let { return it }
+        inStore(legacyAisles(key, storeId))?.let { return it }
         return aisleForCategory(storeId, AisleKeywordMatcher.categoryFor(productName))
     }
+
+    /**
+     * Zuordnungen aus der alten Helga stehen mit Original-Schreibweise („Buttermilch“) in der Tabelle und werden
+     * deshalb erst nach dem Normalisieren gefunden. Die des Markts [storeId] kommen zuerst.
+     */
+    private suspend fun legacyAisles(key: String, storeId: String): List<String> =
+        storeDao.allAisleProducts()
+            .filter { AisleProductKey.normalize(it.productName) == key }
+            .sortedByDescending { it.storeId == storeId }
+            .map { it.aisleName }
 
     /**
      * Sortiert offene Artikel ohne Gang nach: erst lokal ([resolveLocal], falls inzwischen Gänge/Gelerntes da sind),

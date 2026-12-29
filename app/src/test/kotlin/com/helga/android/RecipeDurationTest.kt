@@ -2,7 +2,9 @@ package com.helga.android
 
 import com.helga.android.data.util.RecipeDuration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecipeDurationTest {
@@ -49,6 +51,13 @@ class RecipeDurationTest {
     @Test
     fun unbekannt_ist_null() {
         listOf("", "schnell", "PT", "abc 5x").forEach { assertNull(it, RecipeDuration.parseMinutes(it)) }
+    }
+
+    @Test
+    fun iso_wird_auch_ohne_dauer_erkannt() {
+        assertNull(RecipeDuration.parseMinutes("PT0M"))
+        assertTrue(RecipeDuration.isIso("PT0M"))
+        assertFalse(RecipeDuration.isIso("schnell"))
     }
 
     @Test

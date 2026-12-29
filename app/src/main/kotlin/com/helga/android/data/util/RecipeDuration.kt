@@ -15,6 +15,8 @@ object RecipeDuration {
     private val minutes = Regex("""(\d+)\s*(?:minuten|minute|min\.?|m)(?![a-zäöü])""")
     private val plain = Regex("""^\d+$""")
 
+    fun isIso(raw: String): Boolean = iso.matches(raw.trim())
+
     /** Minuten aus ISO oder Freitext; `null`, wenn nichts erkannt wird oder das Ergebnis nicht positiv ist. */
     fun parseMinutes(raw: String): Int? {
         val text = raw.trim()

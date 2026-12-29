@@ -35,6 +35,10 @@ interface StoreDao {
     @Query("SELECT aisleName FROM aisle_products WHERE productName = :productName AND deleted = 0 ORDER BY updatedAt DESC")
     suspend fun learnedAisles(productName: String): List<String>
 
+    /** Alle Zuordnungen, neueste zuerst – für Altbestand mit nicht normalisierten Produktnamen. */
+    @Query("SELECT * FROM aisle_products WHERE deleted = 0 ORDER BY updatedAt DESC")
+    suspend fun allAisleProducts(): List<AisleProductEntity>
+
     @Query("SELECT * FROM aisle_products WHERE productName = :productName AND storeId = :storeId AND deleted = 0 ORDER BY updatedAt DESC LIMIT 1")
     suspend fun findAisleProductEntry(productName: String, storeId: String): AisleProductEntity?
 

@@ -248,10 +248,11 @@ private fun RecipeRow(
                         Text("⚠️", modifier = Modifier.padding(start = 4.dp))
                     }
                 }
-                if (recipe.totalTime.isNotBlank()) {
+                val total = formatRecipeDuration(recipe.totalTime)
+                if (total.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = formatRecipeDuration(recipe.totalTime),
+                        text = total,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

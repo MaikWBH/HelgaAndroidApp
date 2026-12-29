@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -38,7 +39,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import com.helga.android.ui.components.LoadingIndicator
@@ -49,6 +50,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -221,10 +223,10 @@ fun RecipeDetailScreen(
                     recipe?.let {
                         IconButton(onClick = { viewModel.toggleFavorite() }) {
                             Icon(
-                                imageVector = if (it.isFavorite == 1) Icons.Filled.Star else Icons.Outlined.Star,
+                                imageVector = if (it.isFavorite == 1) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                 contentDescription = stringResource(R.string.recipe_favorite),
                                 tint = if (it.isFavorite == 1) MaterialTheme.colorScheme.primary
-                                       else androidx.compose.ui.graphics.Color.Unspecified,
+                                       else LocalContentColor.current,
                             )
                         }
                         if (uiState.instructions.isNotEmpty()) {
@@ -409,8 +411,8 @@ fun RecipeDetailScreen(
                     item {
                         SectionHeader(stringResource(R.string.recipe_detail_instructions))
                     }
-                    items(uiState.instructions, key = { it.id }) { instruction ->
-                        InstructionRow(instruction = instruction)
+                    itemsIndexed(uiState.instructions, key = { _, it -> it.id }) { index, instruction ->
+                        InstructionRow(number = index + 1, instruction = instruction)
                     }
                 }
                 item {
@@ -856,7 +858,7 @@ private fun IngredientRow(ingredient: IngredientEntity, scaleFactor: Float = 1f)
 }
 
 @Composable
-private fun InstructionRow(instruction: InstructionEntity) {
+private fun InstructionRow(number: Int, instruction: InstructionEntity) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -864,7 +866,7 @@ private fun InstructionRow(instruction: InstructionEntity) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "${instruction.position}.",
+            text = "$number.",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 1.dp),

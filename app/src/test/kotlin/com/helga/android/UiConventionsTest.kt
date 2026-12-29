@@ -72,6 +72,8 @@ class UiConventionsTest {
         "editItem", "expanded", "suggestions", "rowWidthPx", "localOrder", "dragOffset", "draggedId",
         "aisleSheetStore", "prefill", "now", "classifyProgress", "selectedRecipes",
         "startRoute", "addFieldFocusRequested",
+        // Darf nicht gespeichert werden: sonst löscht „Rückgängig" den Artikel sofort erneut.
+        "dismissed",
     )
 
     @Test

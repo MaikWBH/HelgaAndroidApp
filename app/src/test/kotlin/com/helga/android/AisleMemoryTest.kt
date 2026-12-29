@@ -61,6 +61,9 @@ class AisleMemoryTest {
             learned.values.filter { it.productName == firstArg() && it.deleted == 0 }
                 .sortedByDescending { it.updatedAt }.map { it.aisleName }
         }
+        coEvery { storeDao.allAisleProducts() } answers {
+            learned.values.filter { it.deleted == 0 }.sortedByDescending { it.updatedAt }
+        }
         coEvery { shoppingDao.upsertItem(any()) } answers { firstArg<ShoppingItemEntity>().let { items[it.id] = it } }
         coEvery { shoppingDao.findItemById(any()) } answers { items[firstArg()] }
     }
@@ -76,6 +79,31 @@ class AisleMemoryTest {
     /** Schreibt ein Produkt neu auf die Liste und liefert dessen Gang. */
     private suspend fun aisleOf(name: String): String =
         items.getValue(repository.addItem(listId = "L", name = name)).aisle
+
+    @Test
+    fun `mappings imported with original spelling are found`() = runTest {
+        store("rewe", "Milchprodukte", "Obst & Gemüse", active = true)
+        legacy("Buttermilch", "Milchprodukte")
+        legacy("Äpfel", "Obst & Gemüse")
+
+        assertEquals("Milchprodukte", aisleOf("Buttermilch"))
+        assertEquals("Milchprodukte", aisleOf("2 buttermilch"))
+        assertEquals("Obst & Gemüse", aisleOf("äpfel"))
+    }
+
+    @Test
+    fun `a new assignment wins over the imported one`() = runTest {
+        store("rewe", "Milchprodukte", "Kühlregal", active = true)
+        legacy("Buttermilch", "Milchprodukte")
+        val first = repository.addItem(listId = "L", name = "Buttermilch")
+        repository.assignAisle(first, "Kühlregal")
+
+        assertEquals("Kühlregal", aisleOf("Buttermilch"))
+    }
+
+    private fun legacy(product: String, aisle: String) {
+        learned[product] = AisleProductEntity(id = product, aisleName = aisle, productName = product, storeId = "")
+    }
 
     @Test
     fun `a self-made aisle is remembered for the product`() = runTest {

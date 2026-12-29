@@ -44,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.helga.android.ui.recipes.formatRecipeDuration
 import com.helga.android.R
 import com.helga.android.data.model.CookedAgo
 import com.helga.android.ui.components.cookedAgoText
@@ -159,10 +160,11 @@ private fun PickerRecipeCard(
                     text = recipe.name.ifBlank { recipe.slug },
                     style = MaterialTheme.typography.titleMedium,
                 )
-                if (recipe.totalTime.isNotBlank()) {
+                val total = formatRecipeDuration(recipe.totalTime)
+                if (total.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = recipe.totalTime,
+                        text = total,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

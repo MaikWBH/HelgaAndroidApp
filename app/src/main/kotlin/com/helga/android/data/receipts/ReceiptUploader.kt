@@ -6,6 +6,8 @@ import com.helga.android.data.remote.ApiProvider
 import com.helga.android.data.remote.dto.ReceiptRemoteDto
 import com.helga.android.data.remote.dto.ReceiptUpsertDto
 import com.squareup.moshi.Moshi
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -32,7 +34,12 @@ class ReceiptUploader @Inject constructor(
     private val moshi: Moshi,
 ) {
 
-    suspend fun uploadPending(): UploadResult {
+    private val uploadLock = Mutex()
+
+    /** SyncWorker und ReceiptUploadWorker laufen oft gleichzeitig: ohne Sperre ginge jeder Bon doppelt zur KI. */
+    suspend fun uploadPending(): UploadResult = uploadLock.withLock { uploadQueue() }
+
+    private suspend fun uploadQueue(): UploadResult {
         val pending = receiptDao.pendingUploads()
         if (pending.isEmpty()) return UploadResult(0, false)
         val api = try {
